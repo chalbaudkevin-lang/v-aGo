@@ -260,6 +260,50 @@ async function calcularRuta(origen, destino) {
     if (data.features && data.features[0]) {
       const f = data.features[0];
       const props = f.properties;
+      const pasos = (props.segments?.[0]?.steps || []).map(s => ({
+        instruccion: s.instruction,
+        distancia: s.distance
+      }));
+      return {
+        distance: props.summary.distance,
+        duration: props.summary.duration,
+        geometry: f.geometry,
+        legs: [{ steps: pasos }]
+      };
+    }
+  } catch (e) { console.warn('HeiGIT falló:', e); }
+
+  const coordenadas = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
+  const servidores = [
+    `https://router.project-osrm.org/route/v1/driving/${coordenadas}?overview=full&geometries=geojson&steps=true&language=es`,
+    `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordenadas}?overview=full&geometries=geojson&steps=true&language=es`
+  ];
+  for (const url of servidores) {
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.routes && data.routes[0]) return data.routes[0];
+    } catch {}
+  }
+
+  return rutaRecta(origen, destino);
+}
+    const res = await fetch('https://api.heigit.org/v2/directions/driving-car/geojson', {
+      method: 'POST',
+      headers: {
+        'Authorization': ORS_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]],
+        language: 'es',
+        instructions: true
+      })
+    });
+    const data = await res.json();
+    if (data.features && data.features[0]) {
+      const f = data.features[0];
+      const props = f.properties;
       return {
         distance: props.summary.distance,
         duration: props.summary.duration,
