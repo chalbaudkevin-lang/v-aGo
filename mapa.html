@@ -23,7 +23,6 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   opacity: 0.35
 }).addTo(map);
-</script>
 let marcador = null;
 function iniciarGPS() {
   if (!navigator.geolocation) return alert('Sin GPS');
@@ -45,5 +44,12 @@ function iniciarGPS() {
   }, () => alert('Activa la ubicación'), { enableHighAccuracy: true });
 }
 iniciarGPS();
+
+</html>...
+map.flyTo([lat, lng], 17);
+  }, () => alert('Activa la ubicación'), { enableHighAccuracy: true });
+}
+iniciarGPS();
+</script>
 </body>
 </html>
