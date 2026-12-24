@@ -89,7 +89,7 @@
 <div class="floating-controls">
   <button class="earth-btn active" id="btn-3d" onclick="toggle3D()">3D</button>
   <button class="earth-btn" id="btn-gps" onclick="toggleGPS()">📍</button>
-  <button class="earth-btn" onclick="toggleMapaBase()">🛰️</button>
+  <button class="earth-btn active" onclick="toggleMapaBase()">🛰️</button>
 </div>
 
 <div class="location-card" id="location-card">
@@ -138,23 +138,24 @@ function initMap() {
           tileSize: 256,
           maxzoom: 19
         },
-        'lab': {
-          type: 'raster',
-          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256
-        },
         'streets': {
           type: 'raster',
           tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],
           tileSize: 256,
           maxzoom: 19
+        },
+        'lab': {
+          type: 'raster',
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
+          tileSize: 256
         }
       },
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': '#020617' } },
         { id: 'sat', type: 'raster', source: 'sat' },
-        { id: 'lab', type: 'raster', source: 'lab', paint: { 'raster-opacity': 0.85 } },
-        { id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' } }
+        // Calles encima del satélite con transparencia para ver calles y nombres
+        { id: 'streets', type: 'raster', source: 'streets', paint: { 'raster-opacity': 0.55 } },
+        { id: 'lab', type: 'raster', source: 'lab', paint: { 'raster-opacity': 0.85 } }
       ]
     },
     center: [-66.5, 8.0],
@@ -163,7 +164,7 @@ function initMap() {
     bearing: -15,
     maxBounds: [[-73.5, 0.5], [-59.5, 12.6]],
     antialias: true,
-    maxZoom: 16.5
+    maxZoom: 18.5
   });
 
   mapa.on('dragstart', () => {
@@ -220,8 +221,7 @@ async function obtenerClima(lat, lng) {
 }
 
 function estimarLuz(lat, lng, clima) {
-  const ahora = new Date();
-  const hora = ahora.getHours();
+  const hora = new Date().getHours();
   const esNoche = hora >= 18 || hora <= 5;
   const tormenta = clima.codigo >= 51 || clima.lluvia > 5;
   const zonaCritica =
@@ -253,7 +253,35 @@ async function mostrarInfoPunto(lat, lng, tituloBase) {
   document.getElementById('live-luz').style.color = luz.color;
 }
 
-// ===== RUTA CON 3 SERVIDORES DE RESPALDO =====
+// ===== DISTANCIA Y RUTA FALLBACK =====
+function haversine(a, b) {
+  const R = 6371;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180) * Math.cos(b.lat*Math.PI/180) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+function rutaRecta(origen, destino) {
+  const km = haversine(origen, destino);
+  const tiempoMin = Math.round((km / 50) * 60); // estimado a 50 km/h promedio
+  return {
+    distance: km * 1000,
+    duration: tiempoMin * 60,
+    geometry: {
+      type: 'LineString',
+      coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]]
+    },
+    legs: [{
+      steps: [{
+        maneuver: { type: 'depart' }, name: 'Origen', distance: 0
+      }, {
+        maneuver: { type: 'arrive', modifier: 'straight' }, name: 'Destino', distance: km * 1000
+      }]
+    }]
+  };
+}
+
 async function calcularRuta(origen, destino) {
   const coordenadas = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
   const servidores = [
@@ -272,10 +300,13 @@ async function calcularRuta(origen, destino) {
       const data = await res.json();
       if (data.routes && data.routes[0]) return data.routes[0];
     } catch (e) {
-      console.warn('Servidor falló:', url, e);
+      console.warn('Servidor de ruta falló:', url);
     }
   }
-  return null;
+
+  // Fallback garantizado: ruta directa estimada
+  console.warn('Usando ruta recta estimada');
+  return rutaRecta(origen, destino);
 }
 
 function estimarTrafico(ruta, hora) {
@@ -309,12 +340,14 @@ async function mostrarRuta(ruta, destinoNombre) {
   const hora = new Date().getHours();
   const trafico = estimarTrafico(ruta, hora);
   const km = (ruta.distance / 1000).toFixed(1);
+  const esRecta = ruta.geometry.coordinates.length === 2;
 
   document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoNombre}`;
   document.getElementById('route-stats').innerHTML = `
     <span>🚗 ${trafico.tiempoRealMin} min</span>
     <span>📏 ${km} km</span>
     <span>${trafico.texto}</span>
+    ${esRecta ? '<span>⚠️ Ruta directa estimada</span>' : ''}
   `;
 
   const pasos = [];
@@ -341,7 +374,7 @@ async function mostrarRuta(ruta, destinoNombre) {
   });
   mapa.addLayer({
     id: 'ruta-line', type: 'line', source: 'ruta',
-    paint: { 'line-color': '#38bdf8', 'line-width': 5 }
+    paint: { 'line-color': '#38bdf8', 'line-width': 5, 'line-dasharray': esRecta ? [2, 2] : [1] }
   });
   rutaCapa = true;
 
@@ -360,7 +393,6 @@ window.activarRutaHaciaMi = async () => {
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
     const ruta = await calcularRuta(origen, destinoActual);
-    if (!ruta) return alert('No se pudo calcular la ruta. Revisa tu conexión e intenta de nuevo.');
     await mostrarRuta(ruta, destinoActual.nombre || 'destino');
   }, () => alert('Activa la ubicación para calcular la ruta.'));
 };
@@ -371,7 +403,7 @@ window.compartirRuta = () => {
     navigator.share({ title: 'Ruta v-aGo', text: ultimaRutaTexto });
   } else {
     navigator.clipboard.writeText(ultimaRutaTexto);
-    alert('Ruta copiada al portapapeles. Pégala en WhatsApp.');
+    alert('Ruta copiada al portapapeles.');
   }
 };
 
@@ -408,7 +440,7 @@ function activarGPS() {
         marcadorUsuario.setLngLat([lng, lat]);
       }
 
-      mapa.flyTo({ center: [lng, lat], zoom: 16, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
+      mapa.flyTo({ center: [lng, lat], zoom: 17.2, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
 
       document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
       document.getElementById('loc-altitude').textContent = alt ? `Altitud: ${Math.round(alt)} m` : 'Altitud: —';
@@ -448,21 +480,4 @@ window.cerrarTarjetaUbicacion = () => {
 let timeoutBusqueda = null;
 function buscarLugar(texto) {
   clearTimeout(timeoutBusqueda);
-  const panel = document.getElementById('results-panel');
-  if (texto.trim().length < 3) { panel.style.display = 'none'; return; }
-  panel.innerHTML = `<div class="result-item">Buscando...</div>`;
-  panel.style.display = 'block';
-  timeoutBusqueda = setTimeout(async () => {
-    try {
-      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(texto)}&f=json&maxLocations=6&outFields=PlaceName,City,RegionAbbr&location=-66.5,8.0`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const cand = data.candidates || [];
-      if (cand.length) {
-        panel.innerHTML = cand.map(c => {
-          const n = (c.attributes.PlaceName || c.address || 'Lugar').replace(/'/g, '');
-          const ciu = [c.attributes.City, c.attributes.RegionAbbr].filter(Boolean).join(', ');
-          return `<div class="result-item" onclick="irAResultado(${c.location.y}, ${c.location.x}, '${n}')"><strong>${n}</strong><div class="sub">${ciu}</div></div>`;
-        }).join('');
-      } else {
-        panel.innerHTML = `<div class="result-item">Sin resultad
+  const panel = document.
