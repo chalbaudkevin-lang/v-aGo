@@ -24,5 +24,26 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   opacity: 0.35
 }).addTo(map);
 </script>
+let marcador = null;
+function iniciarGPS() {
+  if (!navigator.geolocation) return alert('Sin GPS');
+  navigator.geolocation.watchPosition((pos) => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    if (!marcador) {
+      marcador = L.circleMarker([lat, lng], {
+        radius: 9,
+        color: '#fff',
+        weight: 3,
+        fillColor: '#38bdf8',
+        fillOpacity: 1
+      }).addTo(map);
+    } else {
+      marcador.setLatLng([lat, lng]);
+    }
+    map.flyTo([lat, lng], 17);
+  }, () => alert('Activa la ubicación'), { enableHighAccuracy: true });
+}
+iniciarGPS();
 </body>
 </html>
