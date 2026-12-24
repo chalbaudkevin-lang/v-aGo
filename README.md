@@ -35,7 +35,6 @@
   }
   .earth-btn.active { background: #8ab4f8; color: #202124; border-color: #8ab4f8; }
 
-  /* Panel de capas */
   .capas-panel {
     position: absolute; top: 72px; left: 12px; right: 72px; z-index: 15;
     background: rgba(32, 33, 36, 0.96); backdrop-filter: blur(10px);
@@ -90,7 +89,6 @@
 
 <div class="results-panel" id="results-panel"></div>
 
-<!-- Panel de capas de crisis -->
 <div class="capas-panel" id="capas-panel">
   <h3>🚨 Capas de Crisis en Vivo</h3>
   <div class="capa-row">
@@ -135,6 +133,7 @@
 let mapa, modo3D = true, modoSatelite = true;
 let marcadorUsuario = null, watchId = null;
 let capasActivas = { fuego: false, clima: false, apagon: false, wifi: false };
+let featuresCrisis = [];
 
 function initMap() {
   mapa = new maplibregl.Map({
@@ -181,7 +180,6 @@ function initMap() {
     });
     mapa.setTerrain({ source: 'dem', exaggeration: 1.5 });
 
-    // Fuente para capas de crisis (puntos geojson)
     mapa.addSource('crisis', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     mapa.addLayer({
       id: 'crisis-circles',
@@ -218,13 +216,9 @@ function initMap() {
   });
 }
 
-// ===== CAPAS DE CRISIS =====
-let featuresCrisis = [];
-
 function togglePanelCapas() {
   const panel = document.getElementById('capas-panel');
-  const visible = panel.style.display === 'block';
-  panel.style.display = visible ? 'none' : 'block';
+  panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
 }
 
 async function toggleCapa(tipo) {
@@ -246,7 +240,6 @@ async function cargarCapa(tipo) {
 
   try {
     if (tipo === 'fuego') {
-      // NASA FIRMS CSV por coordenadas del centro actual (usamos datos globales recientes)
       const url = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/c6/csv/MODIS_C6_Global_24h.csv';
       const res = await fetch(url);
       const text = await res.text();
@@ -271,7 +264,6 @@ async function cargarCapa(tipo) {
     }
 
     if (tipo === 'clima') {
-      // Clima con Open-Meteo (temperatura + lluvia) en ciudades principales
       const ciudades = [
         { nombre: 'Caracas', lat: 10.496, lng: -66.848 },
         { nombre: 'Maracaibo', lat: 10.642, lng: -71.612 },
@@ -303,7 +295,6 @@ async function cargarCapa(tipo) {
     }
 
     if (tipo === 'apagon') {
-      // Apagones: usamos datos de ejemplo locales (puedes conectar con LuzVen)
       const apagones = [
         { titulo: 'Sin luz Caracas', lat: 10.496, lng: -66.848 },
         { titulo: 'Sin luz Maracaibo', lat: 10.642, lng: -71.612 },
@@ -319,7 +310,6 @@ async function cargarCapa(tipo) {
     }
 
     if (tipo === 'wifi') {
-      // Wi-Fi / puntos de auxilio cercanos con Overpass API
       const centro = mapa.getCenter();
       const query = `[out:json][timeout:20];(node["amenity"="hospital"](around:30000,${centro.lat},${centro.lng});node["amenity"="police"](around:20000,${centro.lat},${centro.lng});node["amenity"="fire_station"](around:20000,${centro.lat},${centro.lng}););out body;`;
       const res = await fetch('https://overpass-api.de/api/interpreter', {
@@ -354,13 +344,9 @@ async function cargarCapa(tipo) {
 
 function actualizarCrisis() {
   if (!mapa || !mapa.getSource('crisis')) return;
-  mapa.getSource('crisis').setData({
-    type: 'FeatureCollection',
-    features: featuresCrisis
-  });
+  mapa.getSource('crisis').setData({ type: 'FeatureCollection', features: featuresCrisis });
 }
 
-// ===== BUSCADOR =====
 let timeoutBusqueda = null;
 function buscarLugar(texto) {
   clearTimeout(timeoutBusqueda);
@@ -408,7 +394,6 @@ window.limpiarBusqueda = () => {
   document.getElementById('results-panel').style.display = 'none';
 };
 
-// ===== UBICACIÓN DETALLADA =====
 async function obtenerDireccionCompleta(lat, lng) {
   try {
     const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json&outFields=Match_addr,Address,City,RegionAbbr,CountryCode`);
@@ -418,6 +403,21 @@ async function obtenerDireccionCompleta(lat, lng) {
       const titulo = a.Match_addr || a.LongLabel || a.ShortLabel || 'Ubicación actual';
       const direccion = [a.City, a.RegionAbbr, a.CountryCode].filter(Boolean).join(', ');
       return { titulo, direccion: direccion || titulo };
+    }
+  } catch {}
+
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es&zoom=18&addressdetails=1`);
+    const data = await res.json();
+    const a = data.address || {};
+    const calle = a.road || a.pedestrian || a.footway || a.neighbourhood || a.suburb;
+    const ciudad = a.city || a.town || a.village || a.municipality || a.county;
+    const estado = a.state;
+    if (calle || ciudad) {
+      return {
+        titulo: calle || 'Área residencial',
+        direccion: [a.suburb, ciudad, estado].filter(Boolean).join(', ')
+      };
     }
   } catch {}
 
@@ -471,6 +471,4 @@ window.toggleMapaBase = () => {
   if (modoSatelite) {
     mapa.setLayoutProperty('sat', 'visibility', 'visible');
     mapa.setLayoutProperty('lab', 'visibility', 'visible');
-    mapa.setLayoutProperty('streets', 'visibility', 'none');
-  } else {
-    mapa.setLayoutProperty('sat', 'visi
+    mapa.setLayoutProperty('streets', 'vis
