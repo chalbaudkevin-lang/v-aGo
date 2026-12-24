@@ -1,6 +1,43 @@
 const ORS_KEY_RUTA = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWEzNjkyNTQ1MjJiM2Y1MDM4YjU4MjEzM2Q5IiwiaCI6Im11cm11cjY0In0=';
 
 window.calcularRuta = async function(origen, destino) {
+  // 1. GraphHopper (más abierto, sin API key)
+  try {
+    const url = `https://graphhopper.com/api/1/route?point=${origen.lat},${origen.lng}&point=${destino.lat},${destino.lng}&vehicle=car&locale=es&instructions=true&points_encoded=false&key=`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.paths && data.paths[0]) {
+      const p = data.paths[0];
+      const coords = p.points.coordinates.map(c => [c[1], c[0]]);
+      const pasos = (p.instructions || []).map(s => ({
+        instruccion: s.text,
+        distancia: s.distance
+      }));
+      return {
+        distance: p.distance,
+        duration: p.time / 1000,
+        geometry: { type: 'LineString', coordinates: p.points.coordinates },
+        legs: [{ steps: pasos }]
+      };
+    }
+  } catch (e) { console.warn('GraphHopper falló:', e); }
+
+  // 2. Respaldo: OSRM
+  const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
+  const servidores = [
+    `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`
+  ];
+  for (const url of servidores) {
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.routes && data.routes[0]) return data.routes[0];
+    } catch {}
+  }
+
+  // 3. Último recurso: línea recta
+  if (typeof rutaRecta === 'function') return rutaRecta(origen, destino);
+};
   try {
     const res = await fetch('https://api.heigit.org/v2/directions/driving-car/geojson', {
       method: 'POST',
