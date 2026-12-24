@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
@@ -123,8 +123,8 @@ const ORS_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWE
 
 let mapa, modoSatelite = true;
 let marcadorUsuario = null, watchId = null, gpsActivo = false;
-let destinoActual = null, rutaLayer = null, rutaSombra = null, ultimaRutaTexto = '';
-let capaSat, capaCalles, capaEtiquetas, capaOSM, marcadorDestino = null;
+let destinoActual = null, rutaLayer = null, ultimaRutaTexto = '';
+let capaSat, capaCalles, capaEtiquetas, capaOSM;
 
 function initMap() {
   mapa = L.map('map', {
@@ -140,26 +140,21 @@ function initMap() {
 
   capaEtiquetas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
-    opacity: 0.95
+    opacity: 0.9
   }).addTo(mapa);
 
   capaCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19
   });
 
-  // Subimos la opacidad para que los nombres de calles se vean claros encima del satélite
   capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    opacity: 0.65
+    opacity: 0.35
   }).addTo(mapa);
 
   mapa.on('click', async (e) => {
     const lat = e.latlng.lat, lng = e.latlng.lng;
     destinoActual = { lat, lng, nombre: 'Destino seleccionado' };
-    if (marcadorDestino) mapa.removeLayer(marcadorDestino);
-    marcadorDestino = L.circleMarker([lat, lng], {
-      radius: 9, color: '#fff', weight: 3, fillColor: '#dc2626', fillOpacity: 1
-    }).addTo(mapa);
     await mostrarInfoPunto(lat, lng, 'Destino seleccionado');
   });
 }
@@ -248,7 +243,6 @@ function rutaRecta(origen, destino) {
 }
 
 async function calcularRuta(origen, destino) {
-  // 1. HeiGIT/ORS con idioma español y pasos detallados
   try {
     const res = await fetch('https://api.heigit.org/v2/directions/driving-car/geojson', {
       method: 'POST',
@@ -266,20 +260,21 @@ async function calcularRuta(origen, destino) {
     if (data.features && data.features[0]) {
       const f = data.features[0];
       const props = f.properties;
-      const pasos = (props.segments?.[0]?.steps || []).map(s => ({
-        instruccion: s.instruction,
-        distancia: s.distance
-      }));
       return {
         distance: props.summary.distance,
         duration: props.summary.duration,
         geometry: f.geometry,
-        legs: [{ steps: pasos }]
+        legs: [{
+          steps: (props.segments?.[0]?.steps || []).map(s => ({
+            maneuver: { type: s.type === 1 ? 'depart' : s.type === 10 ? 'arrive' : 'turn', modifier: s.type === 2 ? 'left' : s.type === 3 ? 'right' : 'straight' },
+            name: s.name || 'vía',
+            distance: s.distance
+          }))
+        }]
       };
     }
-  } catch (e) { console.warn('HeiGIT falló:', e); }
+  } catch (e) { console.warn('ORS falló:', e); }
 
-  // 2. Respaldo OSRM con geometría real y pasos
   const coordenadas = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
   const servidores = [
     `https://router.project-osrm.org/route/v1/driving/${coordenadas}?overview=full&geometries=geojson&steps=true&language=es`,
@@ -287,12 +282,15 @@ async function calcularRuta(origen, destino) {
   ];
   for (const url of servidores) {
     try {
-      const res = await fetch(url);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) continue;
       const data = await res.json();
       if (data.routes && data.routes[0]) return data.routes[0];
     } catch {}
   }
-
   return rutaRecta(origen, destino);
 }
 
@@ -310,47 +308,16 @@ function mostrarRuta(ruta, destinoNombre) {
 
   const pasos = [];
   (ruta.legs || []).forEach(leg => (leg.steps || []).forEach(s => {
-    const dist = s.distancia ?? s.distance ?? 0;
-    const texto = s.instruccion ? s.instruccion : `${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b>`;
-    const distStr = dist > 1000 ? `${(dist/1000).toFixed(1)} km` : `${Math.round(dist)} m`;
-    pasos.push(`${texto} <span style="color:#94a3b8">(${distStr})</span>`);
+    const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
+    pasos.push(`${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b> (${dist})`);
   }));
-  document.getElementById('route-steps').innerHTML = pasos.slice(0, 20).map(p => `<li>${p}</li>`).join('');
+  document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('');
 
-  ultimaRutaTexto = `🧭 Ruta v-aGo hacia ${destinoNombre}\n🚗 ${tiempo} min · 📏 ${km} km · ${trafico}\n` +
-    pasos.slice(0, 12).map((p, i) => `${i+1}. ${p.replace(/<[^>]+>/g, '')}`).join('\n');
+  ultimaRutaTexto = `🧭 Ruta v-aGo hacia ${destinoNombre}\n🚗 ${tiempo} min · 📏 ${km} km · ${trafico}\n` + pasos.slice(0, 10).map((p, i) => `${i+1}. ${p.replace(/<[^>]+>/g, '')}`).join('\n');
 
   if (rutaLayer) mapa.removeLayer(rutaLayer);
-  if (rutaSombra) mapa.removeLayer(rutaSombra);
-  if (marcadorDestino) mapa.removeLayer(marcadorDestino);
-
   const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
-
-  // Sombra negra debajo para efecto de profundidad
-  rutaSombra = L.polyline(coords, {
-    color: '#000', weight: 10, opacity: 0.35, lineJoin: 'round', lineCap: 'round'
-  }).addTo(mapa);
-
-  // Línea azul neón brillante encima
-  rutaLayer = L.polyline(coords, {
-    color: '#00d4ff', weight: 6, opacity: 0.95, lineJoin: 'round', lineCap: 'round'
-  }).addTo(mapa);
-
-  // Marcador de inicio y destino
-  const inicio = coords[0];
-  const fin = coords[coords.length - 1];
-
-  L.circleMarker(inicio, {
-    radius: 8, color: '#fff', weight: 3, fillColor: '#16a34a', fillOpacity: 1
-  }).addTo(mapa);
-
-  const iconoDest = L.divIcon({
-    html: '<div style="font-size:22px">🏁</div>',
-    iconSize: [22, 22],
-    iconAnchor: [11, 22]
-  });
-  marcadorDestino = L.marker(fin, { icon: iconoDest }).addTo(mapa);
-
+  rutaLayer = L.polyline(coords, { color: '#38bdf8', weight: 5 }).addTo(mapa);
   mapa.fitBounds(rutaLayer.getBounds(), { padding: [60, 60] });
 }
 
@@ -373,8 +340,6 @@ window.compartirRuta = () => {
 window.cerrarRuta = () => {
   document.getElementById('route-panel').style.display = 'none';
   if (rutaLayer) mapa.removeLayer(rutaLayer);
-  if (rutaSombra) mapa.removeLayer(rutaSombra);
-  if (marcadorDestino) mapa.removeLayer(marcadorDestino);
 };
 
 function activarGPS() {
@@ -443,4 +408,37 @@ function buscarLugar(texto) {
 }
 
 window.irAResultado = (lat, lng, nombre) => {
-  document.getElementById('results-panel').style.
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('search-input').value = nombre;
+  if (gpsActivo) toggleGPS();
+  mapa.flyTo([lat, lng], 18, { duration: 1.2 });
+  destinoActual = { lat, lng, nombre };
+  mostrarInfoPunto(lat, lng, nombre);
+};
+
+window.limpiarBusqueda = () => {
+  document.getElementById('search-input').value = '';
+  document.getElementById('results-panel').style.display = 'none';
+};
+
+window.toggleMapaBase = () => {
+  modoSatelite = !modoSatelite;
+  const btn = document.getElementById('btn-sat');
+  btn.classList.toggle('active', modoSatelite);
+  if (modoSatelite) {
+    mapa.removeLayer(capaCalles);
+    capaSat.addTo(mapa);
+    capaEtiquetas.addTo(mapa);
+    capaOSM.setOpacity(0.35);
+  } else {
+    mapa.removeLayer(capaSat);
+    mapa.removeLayer(capaEtiquetas);
+    capaCalles.addTo(mapa);
+    capaOSM.setOpacity(0.0);
+  }
+};
+
+initMap();
+</script>
+</body>
+</html> con este código  este es el código principal ahora hay que ir agregando las cosas  sin que el mapa se ponga negro n
