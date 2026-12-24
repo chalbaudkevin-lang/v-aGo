@@ -76,10 +76,9 @@
     font-size: 0.78rem; border: 1px solid rgba(255,255,255,0.15); display: none;
   }
 
-  /* Botones de reporte de luz */
   .luz-btns {
     position: absolute; bottom: 90px; left: 12px; right: 12px; z-index: 10;
-    display: flex; gap: 8px; display: none;
+    display: none; gap: 8px;
   }
   .luz-btn {
     flex: 1; padding: 11px 8px; border-radius: 12px; border: none;
@@ -105,11 +104,11 @@
 <div class="capas-panel" id="capas-panel">
   <h3>🚨 Capas en Vivo</h3>
   <div class="capa-row">
-    <span>🌧️ Radar de lluvia (RainViewer)</span>
+    <span>🌧️ Radar de lluvia</span>
     <div class="switch" id="sw-lluvia" onclick="toggleCapa('lluvia')"></div>
   </div>
   <div class="capa-row">
-    <span>🌡️ Clima en vivo (Open-Meteo)</span>
+    <span>🌡️ Clima en vivo</span>
     <div class="switch" id="sw-clima" onclick="toggleCapa('clima')"></div>
   </div>
   <div class="capa-row">
@@ -117,7 +116,7 @@
     <div class="switch" id="sw-luz" onclick="toggleCapa('luz')"></div>
   </div>
   <div class="capa-row">
-    <span>🔥 Incendios satelitales</span>
+    <span>🔥 Incendios</span>
     <div class="switch" id="sw-fuego" onclick="toggleCapa('fuego')"></div>
   </div>
   <div class="capa-row">
@@ -127,10 +126,10 @@
 </div>
 
 <div class="floating-controls">
-  <button class="earth-btn active" id="btn-3d" onclick="toggle3D()" title="3D">3D</button>
-  <button class="earth-btn" onclick="irAMiUbicacion()" title="Mi ubicación">📍</button>
-  <button class="earth-btn" onclick="toggleMapaBase()" title="Satélite/Mapa">🛰️</button>
-  <button class="earth-btn" id="btn-capas" onclick="togglePanelCapas()" title="Capas">🚨</button>
+  <button class="earth-btn active" id="btn-3d" onclick="toggle3D()">3D</button>
+  <button class="earth-btn" onclick="irAMiUbicacion()">📍</button>
+  <button class="earth-btn" onclick="toggleMapaBase()">🛰️</button>
+  <button class="earth-btn" onclick="togglePanelCapas()">🚨</button>
 </div>
 
 <div class="luz-btns" id="luz-btns">
@@ -152,40 +151,20 @@
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const DB_NAME = 'vago_db';
-let db, mapa, modo3D = true, modoSatelite = true;
+let mapa, modo3D = true, modoSatelite = true;
 let marcadorUsuario = null, watchId = null;
 let capasActivas = { lluvia: false, clima: false, luz: false, fuego: false, wifi: false };
 let featuresCrisis = [];
 let rainLayerAdded = false;
 
-function abrirDB() {
-  return new Promise((resolve) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = (e) => {
-      const d = e.target.result;
-      if (!d.objectStoreNames.contains('luz_reportes')) {
-        d.createObjectStore('luz_reportes', { keyPath: 'id', autoIncrement: true });
-      }
-    };
-    req.onsuccess = () => { db = req.result; resolve(); };
-  });
+// Reportes de luz en localStorage (sin bloquear)
+function getReportesLuz() {
+  try { return JSON.parse(localStorage.getItem('vago_luz') || '[]'); } catch { return []; }
 }
-
-function guardarReporteLuz(r) {
-  return new Promise((resolve) => {
-    const tx = db.transaction('luz_reportes', 'readwrite');
-    tx.objectStore('luz_reportes').add(r);
-    tx.oncomplete = resolve;
-  });
-}
-
-function obtenerReportesLuz() {
-  return new Promise((resolve) => {
-    const tx = db.transaction('luz_reportes', 'readonly');
-    const req = tx.objectStore('luz_reportes').getAll();
-    req.onsuccess = () => resolve(req.result || []);
-  });
+function saveReporteLuz(r) {
+  const arr = getReportesLuz();
+  arr.push(r);
+  localStorage.setItem('vago_luz', JSON.stringify(arr));
 }
 
 function initMap() {
@@ -302,12 +281,10 @@ async function cargarCapa(tipo) {
 
   try {
     if (tipo === 'lluvia') {
-      // Radar de precipitación en vivo de RainViewer
       const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
       const data = await res.json();
       const path = data.radar && data.radar.past && data.radar.past.length
-        ? data.radar.past[data.radar.past.length - 1].path
-        : null;
+        ? data.radar.past[data.radar.past.length - 1].path : null;
       if (path) {
         if (!mapa.getSource('rain')) {
           mapa.addSource('rain', {
@@ -320,7 +297,7 @@ async function cargarCapa(tipo) {
           mapa.addLayer({ id: 'rainviewer', type: 'raster', source: 'rain', paint: { 'raster-opacity': 0.65 } }, 'crisis-circles');
           rainLayerAdded = true;
         }
-        info.textContent = '🌧️ Radar de lluvia en vivo activado.';
+        info.textContent = '🌧️ Radar de lluvia activado.';
       }
     }
 
@@ -330,25 +307,21 @@ async function cargarCapa(tipo) {
         { nombre: 'Maracaibo', lat: 10.642, lng: -71.612 },
         { nombre: 'Valencia', lat: 10.162, lng: -68.007 },
         { nombre: 'Barquisimeto', lat: 10.067, lng: -69.322 },
-        { nombre: 'Mérida', lat: 8.598, lng: -71.145 },
-        { nombre: 'San Cristóbal', lat: 7.766, lng: -72.225 },
-        { nombre: 'Puerto La Cruz', lat: 10.213, lng: -64.632 }
+        { nombre: 'Mérida', lat: 8.598, lng: -71.145 }
       ];
       const nuevos = [];
       for (const c of ciudades) {
-        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m`);
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,precipitation`);
         const data = await res.json();
         const cur = data.current || {};
         const temp = cur.temperature_2m ?? '—';
         const lluvia = cur.precipitation ?? 0;
-        const viento = cur.wind_speed_10m ?? '—';
-        const hum = cur.relative_humidity_2m ?? '—';
         nuevos.push({
           type: 'Feature',
           properties: {
             capa: 'clima',
             titulo: `🌡️ ${c.nombre} ${temp}°C`,
-            desc: `Lluvia: ${lluvia} mm · Viento: ${viento} km/h · Humedad: ${hum}%`,
+            desc: `Lluvia: ${lluvia} mm`,
             color: lluvia > 0 ? '#2563eb' : '#f59e0b',
             radius: 11
           },
@@ -356,11 +329,11 @@ async function cargarCapa(tipo) {
         });
       }
       featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = '🌡️ Clima en vivo cargado.';
+      info.textContent = '🌡️ Clima cargado.';
     }
 
     if (tipo === 'luz') {
-      const reportes = await obtenerReportesLuz();
+      const reportes = getReportesLuz();
       const zonasBase = [
         { nombre: 'Caracas', lat: 10.496, lng: -66.848 },
         { nombre: 'Maracaibo', lat: 10.642, lng: -71.612 },
@@ -377,7 +350,7 @@ async function cargarCapa(tipo) {
           properties: {
             capa: 'luz',
             titulo: `${conLuz === true ? '🟢' : conLuz === false ? '🔴' : '⚪'} ${z.nombre}`,
-            desc: conLuz === true ? 'Con luz reportada' : conLuz === false ? 'Sin luz reportada' : 'Sin reportes recientes',
+            desc: conLuz === true ? 'Con luz' : conLuz === false ? 'Sin luz' : 'Sin reportes',
             color: conLuz === true ? '#16a34a' : conLuz === false ? '#dc2626' : '#64748b',
             radius: 13
           },
@@ -385,13 +358,12 @@ async function cargarCapa(tipo) {
         };
       });
 
-      // Agregar también los reportes ciudadanos directos
-      const reportesFeatures = reportes.slice(-30).map((r, i) => ({
+      const reportesFeatures = reportes.slice(-20).map(r => ({
         type: 'Feature',
         properties: {
           capa: 'luz',
           titulo: r.tipo === 'con_luz' ? '🟢 Con luz' : '🔴 Sin luz',
-          desc: `Reportado ${new Date(r.timestamp).toLocaleString()}`,
+          desc: new Date(r.timestamp).toLocaleString(),
           color: r.tipo === 'con_luz' ? '#16a34a' : '#dc2626',
           radius: 8
         },
@@ -399,7 +371,7 @@ async function cargarCapa(tipo) {
       }));
 
       featuresCrisis = [...featuresCrisis, ...nuevos, ...reportesFeatures];
-      info.textContent = `💡 Zonas con luz actualizadas (${reportes.length} reportes).`;
+      info.textContent = `💡 Zonas de luz actualizadas (${reportes.length} reportes).`;
     }
 
     if (tipo === 'fuego') {
@@ -410,11 +382,11 @@ async function cargarCapa(tipo) {
       ];
       const nuevos = focos.map(f => ({
         type: 'Feature',
-        properties: { capa: 'fuego', titulo: '🔥 ' + f.nombre, desc: 'Detectado por satélite', color: '#ef4444', radius: 9 },
+        properties: { capa: 'fuego', titulo: '🔥 ' + f.nombre, desc: 'Satélite', color: '#ef4444', radius: 9 },
         geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
       }));
       featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = '🔥 Focos de incendio cargados.';
+      info.textContent = '🔥 Focos cargados.';
     }
 
     if (tipo === 'wifi') {
@@ -452,9 +424,8 @@ async function cargarCapa(tipo) {
 
 async function reportarLuz(tipo) {
   const pos = marcadorUsuario ? marcadorUsuario.getLngLat() : mapa.getCenter();
-  await guardarReporteLuz({ tipo, lat: pos.lat, lng: pos.lng, timestamp: Date.now() });
+  saveReporteLuz({ tipo, lat: pos.lat, lng: pos.lng, timestamp: Date.now() });
   alert(tipo === 'sin_luz' ? '🔴 Reporte sin luz guardado.' : '🟢 Reporte con luz guardado.');
-  // Recargar capa de luz si está activa
   if (capasActivas.luz) {
     featuresCrisis = featuresCrisis.filter(f => f.properties.capa !== 'luz');
     await cargarCapa('luz');
@@ -473,7 +444,6 @@ function buscarLugar(texto) {
   if (texto.trim().length < 3) { panel.style.display = 'none'; return; }
   panel.innerHTML = `<div class="result-item">Buscando...</div>`;
   panel.style.display = 'block';
-
   timeoutBusqueda = setTimeout(async () => {
     try {
       const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(texto)}&f=json&maxLocations=6&outFields=PlaceName,Addr_type,City,RegionAbbr&location=-66.5,8.0`;
@@ -484,4 +454,38 @@ function buscarLugar(texto) {
         panel.innerHTML = candidatos.map(c => {
           const nombre = c.attributes.PlaceName || c.address || 'Lugar';
           const ciudad = [c.attributes.City, c.attributes.RegionAbbr].filter(Boolean).join(', ');
-          const
+          const lng = c.location.x, lat = c.location.y;
+          const safeName = nombre.replace(/'/g, '');
+          return `
+            <div class="result-item" onclick="irAResultado(${lat}, ${lng}, '${safeName}')">
+              <strong>${nombre}</strong>
+              <div class="sub">${ciudad}</div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+      panel.innerHTML = `<div class="result-item">Sin resultados</div>`;
+    } catch {
+      panel.innerHTML = `<div class="result-item">Error de red</div>`;
+    }
+  }, 450);
+}
+
+window.irAResultado = (lat, lng, nombre) => {
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('search-input').value = nombre;
+  mapa.flyTo({ center: [lng, lat], zoom: 15, pitch: modo3D ? 60 : 0, bearing: modo3D ? -15 : 0, speed: 1.2 });
+};
+
+window.limpiarBusqueda = () => {
+  document.getElementById('search-input').value = '';
+  document.getElementById('results-panel').style.display = 'none';
+};
+
+async function obtenerDireccionCompleta(lat, lng) {
+  try {
+    const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json&outFields=Match_addr,Address,City,RegionAbbr,CountryCode`);
+    const data = await res.json();
+    if (data.address) {
+      const a =
