@@ -124,7 +124,7 @@ const ORS_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWE
 let mapa, modoSatelite = true;
 let marcadorUsuario = null, watchId = null, gpsActivo = false;
 let destinoActual = null, rutaLayer = null, ultimaRutaTexto = '';
-let capaSat, capaCalles, capaEtiquetas, capaOSM;
+let capaSat, capaCalles, capaEtiquetas, capaOSM, marcadorDestino = null;
 
 function initMap() {
   mapa = L.map('map', {
@@ -238,13 +238,32 @@ function rutaRecta(origen, destino) {
     distance: km * 1000,
     duration: tiempoMin * 60,
     geometry: { type: 'LineString', coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]] },
-    legs: [{ steps: [{ maneuver: { type: 'depart' }, name: 'Origen', distance: 0 }, { maneuver: { type: 'arrive' }, name: 'Destino', distance: km * 1000 }] }]
+    legs: [{ steps: [{ instruccion: 'Sal desde tu ubicación', distancia: 0 }, { instruccion: 'Llega al destino', distancia: km * 1000 }] }]
   };
+}
+
+function decodePolyline(str) {
+  let index = 0, lat = 0, lng = 0;
+  const coords = [];
+  while (index < str.length) {
+    let b, shift = 0, result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    const dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
+    lat += dlat;
+
+    shift = 0; result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    const dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
+    lng += dlng;
+
+    coords.push([lng / 1000, lat / 1000]);
+  }
+  return coords;
 }
 
 async function calcularRuta(origen, destino) {
   try {
-    const res = await fetch('https://api.heigit.org/v2/directions/driving-car/geojson', {
+    const res = await fetch('https://api.heigit.org/v2/directions/driving-car', {
       method: 'POST',
       headers: {
         'Authorization': ORS_KEY,
@@ -253,24 +272,27 @@ async function calcularRuta(origen, destino) {
       body: JSON.stringify({
         coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]],
         language: 'es',
-        instructions: true
+        instructions: true,
+        units: 'km'
       })
     });
+
     const data = await res.json();
-    if (data.features && data.features[0]) {
-      const f = data.features[0];
-      const props = f.properties;
+    if (data.routes && data.routes[0]) {
+      const r = data.routes[0];
+      const coords = decodePolyline(r.geometry);
+      const pasos = (r.segments?.[0]?.steps || []).map(s => ({
+        distancia: s.distance,
+        duracion: s.duration,
+        instruccion: s.instruction,
+        tipo: s.type,
+        nombreVia: s.name || ''
+      }));
       return {
-        distance: props.summary.distance,
-        duration: props.summary.duration,
-        geometry: f.geometry,
-        legs: [{
-          steps: (props.segments?.[0]?.steps || []).map(s => ({
-            maneuver: { type: s.type === 1 ? 'depart' : s.type === 10 ? 'arrive' : 'turn', modifier: s.type === 2 ? 'left' : s.type === 3 ? 'right' : 'straight' },
-            name: s.name || 'vía',
-            distance: s.distance
-          }))
-        }]
+        distance: r.summary.distance * 1000,
+        duration: r.summary.duration,
+        geometry: { type: 'LineString', coordinates: coords },
+        legs: [{ steps: pasos }]
       };
     }
   } catch (e) { console.warn('ORS falló:', e); }
@@ -282,15 +304,12 @@ async function calcularRuta(origen, destino) {
   ];
   for (const url of servidores) {
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) continue;
+      const res = await fetch(url);
       const data = await res.json();
       if (data.routes && data.routes[0]) return data.routes[0];
     } catch {}
   }
+
   return rutaRecta(origen, destino);
 }
 
@@ -299,36 +318,56 @@ function mostrarRuta(ruta, destinoNombre) {
   panel.style.display = 'block';
 
   const km = (ruta.distance / 1000).toFixed(1);
-  const esPico = (new Date().getHours() >= 7 && new Date().getHours() <= 9) || (new Date().getHours() >= 17 && new Date().getHours() <= 19);
+  const hora = new Date().getHours();
+  const esPico = (hora >= 7 && hora <= 9) || (hora >= 17 && hora <= 19);
   const tiempo = Math.round((ruta.duration / 60) * (esPico ? 1.35 : 1.1));
   const trafico = esPico ? '🔴 Tráfico pesado' : '🟢 Tráfico fluido';
 
   document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoNombre}`;
-  document.getElementById('route-stats').innerHTML = `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>${trafico}</span>`;
+  document.getElementById('route-stats').innerHTML =
+    `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>${trafico}</span>`;
 
   const pasos = [];
-  (ruta.legs || []).forEach(leg => (leg.steps || []).forEach(s => {
-    const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
-    pasos.push(`${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b> (${dist})`);
-  }));
-  document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('');
+  (ruta.legs || []).forEach(leg => {
+    (leg.steps || []).forEach(s => {
+      const dist = s.distancia ?? s.distance ?? 0;
+      const texto = s.instruccion
+        ? s.instruccion
+        : `${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b>`;
+      const distStr = dist > 1000 ? `${(dist/1000).toFixed(1)} km` : `${Math.round(dist)} m`;
+      pasos.push(`${texto} <span style="color:#94a3b8">(${distStr})</span>`);
+    });
+  });
 
-  ultimaRutaTexto = `🧭 Ruta v-aGo hacia ${destinoNombre}\n🚗 ${tiempo} min · 📏 ${km} km · ${trafico}\n` + pasos.slice(0, 10).map((p, i) => `${i+1}. ${p.replace(/<[^>]+>/g, '')}`).join('\n');
+  document.getElementById('route-steps').innerHTML = pasos.slice(0, 20).map(p => `<li>${p}</li>`).join('');
+
+  ultimaRutaTexto = `🧭 Ruta v-aGo hacia ${destinoNombre}\n🚗 ${tiempo} min · 📏 ${km} km · ${trafico}\n` +
+    pasos.slice(0, 12).map((p, i) => `${i+1}. ${p.replace(/<[^>]+>/g, '')}`).join('\n');
 
   if (rutaLayer) mapa.removeLayer(rutaLayer);
+  if (marcadorDestino) mapa.removeLayer(marcadorDestino);
+
   const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
-  rutaLayer = L.polyline(coords, { color: '#38bdf8', weight: 5 }).addTo(mapa);
+  rutaLayer = L.polyline(coords, { color: '#38bdf8', weight: 6 }).addTo(mapa);
+
+  const iconoDest = L.divIcon({
+    html: '<div style="font-size:24px">🏁</div>',
+    iconSize: [24, 24],
+    iconAnchor: [12, 24]
+  });
+  marcadorDestino = L.marker(coords[coords.length - 1], { icon: iconoDest }).addTo(mapa);
+
   mapa.fitBounds(rutaLayer.getBounds(), { padding: [60, 60] });
 }
 
 window.activarRutaHaciaMi = () => {
-  if (!destinoActual) return alert('Toca primero un destino en el mapa.');
+  if (!destinoActual) return alert('Toca primero un destino en el mapa o busca un lugar.');
   navigator.geolocation.getCurrentPosition(async (pos) => {
     document.getElementById('location-card').style.display = 'none';
     const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
     const ruta = await calcularRuta(origen, destinoActual);
     mostrarRuta(ruta, destinoActual.nombre);
-  }, () => alert('Activa la ubicación.'));
+  }, () => alert('Activa la ubicación para calcular la ruta.'));
 };
 
 window.compartirRuta = () => {
@@ -340,6 +379,7 @@ window.compartirRuta = () => {
 window.cerrarRuta = () => {
   document.getElementById('route-panel').style.display = 'none';
   if (rutaLayer) mapa.removeLayer(rutaLayer);
+  if (marcadorDestino) mapa.removeLayer(marcadorDestino);
 };
 
 function activarGPS() {
@@ -413,32 +453,4 @@ window.irAResultado = (lat, lng, nombre) => {
   if (gpsActivo) toggleGPS();
   mapa.flyTo([lat, lng], 18, { duration: 1.2 });
   destinoActual = { lat, lng, nombre };
-  mostrarInfoPunto(lat, lng, nombre);
-};
-
-window.limpiarBusqueda = () => {
-  document.getElementById('search-input').value = '';
-  document.getElementById('results-panel').style.display = 'none';
-};
-
-window.toggleMapaBase = () => {
-  modoSatelite = !modoSatelite;
-  const btn = document.getElementById('btn-sat');
-  btn.classList.toggle('active', modoSatelite);
-  if (modoSatelite) {
-    mapa.removeLayer(capaCalles);
-    capaSat.addTo(mapa);
-    capaEtiquetas.addTo(mapa);
-    capaOSM.setOpacity(0.35);
-  } else {
-    mapa.removeLayer(capaSat);
-    mapa.removeLayer(capaEtiquetas);
-    capaCalles.addTo(mapa);
-    capaOSM.setOpacity(0.0);
-  }
-};
-
-initMap();
-</script>
-</body>
-</html>
+  mostrarInfoPunto(lat, lng,
