@@ -12,7 +12,7 @@
 
   .search-bar {
     position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
-    background: rgba(32, 33, 36, 0.92); backdrop-filter: blur(10px);
+    background: rgba(32, 33, 36, 0.92);
     border-radius: 28px; padding: 10px 16px; display: flex; align-items: center; gap: 10px;
     box-shadow: 0 4px 16px rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.1);
   }
@@ -170,19 +170,8 @@ function initMap() {
       },
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': '#020617' } },
-        {
-          id: 'sat', type: 'raster', source: 'sat',
-          paint: {
-            'raster-fade-duration': 0,
-            'raster-resampling': 'linear',
-            'raster-contrast': 0.08,
-            'raster-saturation': 0.12
-          }
-        },
-        {
-          id: 'lab', type: 'raster', source: 'lab',
-          paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 }
-        },
+        { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-contrast': 0.06, 'raster-saturation': 0.1 } },
+        { id: 'lab', type: 'raster', source: 'lab', paint: { 'raster-opacity': 0.8 } },
         { id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' } }
       ]
     },
@@ -473,4 +462,9 @@ window.limpiarBusqueda = () => {
   document.getElementById('results-panel').style.display = 'none';
 };
 
-async function obtenerDirecc
+async function obtenerDireccion(lat, lng) {
+  try {
+    const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json`);
+    const data = await res.json();
+    if (data.address) {
+ 
