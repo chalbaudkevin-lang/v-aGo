@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>v-aGo Earth · Navegación 3D</title>
+<title>v-aGo Earth</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
@@ -118,17 +118,16 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 let mapa, modo3D = true, modoSatelite = true;
-let marcadorUsuario = null, marcadorDestino = null, watchId = null;
+let marcadorUsuario = null, watchId = null;
 let gpsActivo = false;
 let destinoActual = null;
-let rutaCapa = null;
+let rutaCapa = false;
 
 function initMap() {
   mapa = new maplibregl.Map({
     container: 'map',
     style: {
       version: 8,
-      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
       sources: {
         'sat': {
           type: 'raster',
@@ -265,7 +264,6 @@ async function calcularRuta(origen, destino) {
 }
 
 function estimarTrafico(ruta, hora) {
-  // Horas pico aproximadas: 7-9am y 5-7pm
   const esPico = (hora >= 7 && hora <= 9) || (hora >= 17 && hora <= 19);
   const duracionBaseMin = ruta.duration / 60;
   const factor = esPico ? 1.35 : 1.1;
@@ -273,58 +271,6 @@ function estimarTrafico(ruta, hora) {
     texto: esPico ? '🔴 Tráfico pesado (hora pico)' : '🟢 Tráfico fluido',
     tiempoRealMin: Math.round(duracionBaseMin * factor)
   };
-}
-
-async function mostrarRuta(ruta, destinoNombre) {
-  const panel = document.getElementById('route-panel');
-  panel.style.display = 'block';
-
-  const hora = new Date().getHours();
-  const trafico = estimarTrafico(ruta, hora);
-  const km = (ruta.distance / 1000).toFixed(1);
-
-  document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoNombre}`;
-  document.getElementById('route-stats').innerHTML = `
-    <span>🚗 ${trafico.tiempoRealMin} min</span>
-    <span>📏 ${km} km</span>
-    <span>${trafico.texto}</span>
-  `;
-
-  // Pasos detallados
-  const pasos = [];
-  const legs = ruta.legs || [];
-  legs.forEach(leg => {
-    (leg.steps || []).forEach(step => {
-      const maniobra = traducirManiobra(step.maneuver?.type, step.maneuver?.modifier);
-      const nombreVia = step.name || 'vía sin nombre';
-      const dist = step.distance > 1000 ? `${(step.distance/1000).toFixed(1)} km` : `${Math.round(step.distance)} m`;
-      pasos.push(`${maniobra} en <b>${nombreVia}</b> (${dist})`);
-    });
-  });
-
-  document.getElementById('route-steps').innerHTML = pasos.slice(0, 20).map(p => `<li>${p}</li>`).join('');
-
-  // Dibujar ruta en el mapa
-  if (rutaCapa) mapa.removeLayer('ruta-line');
-  if (mapa.getSource('ruta')) mapa.removeSource('ruta');
-
-  mapa.addSource('ruta', {
-    type: 'geojson',
-    data: { type: 'Feature', properties: {}, geometry: ruta.geometry }
-  });
-  mapa.addLayer({
-    id: 'ruta-line',
-    type: 'line',
-    source: 'ruta',
-    paint: { 'line-color': '#38bdf8', 'line-width': 5 }
-  });
-  rutaCapa = true;
-
-  // Ajustar vista a la ruta
-  const coords = ruta.geometry.coordinates;
-  const bounds = new maplibregl.LngLatBounds(coords[0], coords[0]);
-  coords.forEach(c => bounds.extend(c));
-  mapa.fitBounds(bounds, { padding: 80, pitch: modo3D ? 60 : 0 });
 }
 
 function traducirManiobra(type, mod) {
@@ -351,6 +297,55 @@ function traducirManiobra(type, mod) {
   const base = map[type] || 'Avanza';
   const direccion = mod ? ` ${dir[mod] || mod}` : '';
   return `${base}${direccion}`;
+}
+
+async function mostrarRuta(ruta, destinoNombre) {
+  const panel = document.getElementById('route-panel');
+  panel.style.display = 'block';
+
+  const hora = new Date().getHours();
+  const trafico = estimarTrafico(ruta, hora);
+  const km = (ruta.distance / 1000).toFixed(1);
+
+  document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoNombre}`;
+  document.getElementById('route-stats').innerHTML = `
+    <span>🚗 ${trafico.tiempoRealMin} min</span>
+    <span>📏 ${km} km</span>
+    <span>${trafico.texto}</span>
+  `;
+
+  const pasos = [];
+  const legs = ruta.legs || [];
+  legs.forEach(leg => {
+    (leg.steps || []).forEach(step => {
+      const maniobra = traducirManiobra(step.maneuver?.type, step.maneuver?.modifier);
+      const nombreVia = step.name || 'vía sin nombre';
+      const dist = step.distance > 1000 ? `${(step.distance/1000).toFixed(1)} km` : `${Math.round(step.distance)} m`;
+      pasos.push(`${maniobra} en <b>${nombreVia}</b> (${dist})`);
+    });
+  });
+
+  document.getElementById('route-steps').innerHTML = pasos.slice(0, 20).map(p => `<li>${p}</li>`).join('');
+
+  if (rutaCapa) mapa.removeLayer('ruta-line');
+  if (mapa.getSource('ruta')) mapa.removeSource('ruta');
+
+  mapa.addSource('ruta', {
+    type: 'geojson',
+    data: { type: 'Feature', properties: {}, geometry: ruta.geometry }
+  });
+  mapa.addLayer({
+    id: 'ruta-line',
+    type: 'line',
+    source: 'ruta',
+    paint: { 'line-color': '#38bdf8', 'line-width': 5 }
+  });
+  rutaCapa = true;
+
+  const coords = ruta.geometry.coordinates;
+  const bounds = new maplibregl.LngLatBounds(coords[0], coords[0]);
+  coords.forEach(c => bounds.extend(c));
+  mapa.fitBounds(bounds, { padding: 80, pitch: modo3D ? 60 : 0 });
 }
 
 window.activarRutaHaciaMi = async () => {
@@ -438,7 +433,6 @@ window.cerrarTarjetaUbicacion = () => {
   document.getElementById('location-card').style.display = 'none';
 };
 
-// ===== BUSCADOR =====
 let timeoutBusqueda = null;
 function buscarLugar(texto) {
   clearTimeout(timeoutBusqueda);
@@ -492,4 +486,11 @@ window.toggle3D = () => {
 window.toggleMapaBase = () => {
   modoSatelite = !modoSatelite;
   mapa.setLayoutProperty('sat', 'visibility', modoSatelite ? 'visible' : 'none');
-  mapa.setLayoutProperty('
+  mapa.setLayoutProperty('lab', 'visibility', modoSatelite ? 'visible' : 'none');
+  mapa.setLayoutProperty('streets', 'visibility', modoSatelite ? 'none' : 'visible');
+};
+
+initMap();
+</script>
+</body>
+</html>
