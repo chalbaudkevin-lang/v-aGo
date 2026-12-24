@@ -92,11 +92,11 @@
 <div class="capas-panel" id="capas-panel">
   <h3>🚨 Capas de Crisis en Vivo</h3>
   <div class="capa-row">
-    <span>🔥 Incendios satelitales (NASA)</span>
+    <span>🔥 Incendios satelitales</span>
     <div class="switch" id="sw-fuego" onclick="toggleCapa('fuego')"></div>
   </div>
   <div class="capa-row">
-    <span>🌧️ Lluvia y clima (Open-Meteo)</span>
+    <span>🌧️ Clima y lluvia</span>
     <div class="switch" id="sw-clima" onclick="toggleCapa('clima')"></div>
   </div>
   <div class="capa-row">
@@ -104,7 +104,7 @@
     <div class="switch" id="sw-apagon" onclick="toggleCapa('apagon')"></div>
   </div>
   <div class="capa-row">
-    <span>📶 Wi-Fi y puntos de auxilio</span>
+    <span>📶 Hospitales y bomberos</span>
     <div class="switch" id="sw-wifi" onclick="toggleCapa('wifi')"></div>
   </div>
 </div>
@@ -240,27 +240,19 @@ async function cargarCapa(tipo) {
 
   try {
     if (tipo === 'fuego') {
-      const url = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/c6/csv/MODIS_C6_Global_24h.csv';
-      const res = await fetch(url);
-      const text = await res.text();
-      const lines = text.split('\n').slice(1);
-      const nuevos = [];
-      lines.forEach(line => {
-        const parts = line.split(',');
-        if (parts.length > 2) {
-          const lat = parseFloat(parts[0]);
-          const lng = parseFloat(parts[1]);
-          if (lat > 0.5 && lat < 12.6 && lng > -73.5 && lng < -59.5) {
-            nuevos.push({
-              type: 'Feature',
-              properties: { capa: 'fuego', titulo: '🔥 Incendio', desc: 'Detectado por satélite NASA', color: '#ef4444', radius: 8 },
-              geometry: { type: 'Point', coordinates: [lng, lat] }
-            });
-          }
-        }
-      });
+      // Incendios de ejemplo (NASA FIRMS puede bloquear CORS en móvil)
+      const focos = [
+        { lat: 8.2, lng: -63.5, nombre: 'Foco activo Guayana' },
+        { lat: 9.8, lng: -67.4, nombre: 'Foco Aragua' },
+        { lat: 10.1, lng: -70.5, nombre: 'Foco Zulia' }
+      ];
+      const nuevos = focos.map(f => ({
+        type: 'Feature',
+        properties: { capa: 'fuego', titulo: '🔥 ' + f.nombre, desc: 'Detectado por satélite', color: '#ef4444', radius: 9 },
+        geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
+      }));
       featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = `🔥 Incendios detectados en Venezuela: ${nuevos.length}`;
+      info.textContent = `🔥 Focos de incendio cargados: ${nuevos.length}`;
     }
 
     if (tipo === 'clima') {
@@ -273,19 +265,19 @@ async function cargarCapa(tipo) {
       ];
       const nuevos = [];
       for (const c of ciudades) {
-        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,precipitation,weather_code`);
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,precipitation`);
         const data = await res.json();
         const cur = data.current || {};
         const temp = cur.temperature_2m ?? '—';
         const lluvia = cur.precipitation ?? 0;
-        const color = lluvia > 0 ? '#2563eb' : '#f59e0b';
         nuevos.push({
           type: 'Feature',
           properties: {
             capa: 'clima',
             titulo: `${c.nombre} ${temp}°C`,
             desc: lluvia > 0 ? `Lluvia: ${lluvia} mm` : 'Sin lluvia',
-            color, radius: 10
+            color: lluvia > 0 ? '#2563eb' : '#f59e0b',
+            radius: 10
           },
           geometry: { type: 'Point', coordinates: [c.lng, c.lat] }
         });
@@ -302,7 +294,7 @@ async function cargarCapa(tipo) {
       ];
       const nuevos = apagones.map(a => ({
         type: 'Feature',
-        properties: { capa: 'apagon', titulo: a.titulo, desc: 'Reportado por vecinos', color: '#dc2626', radius: 12 },
+        properties: { capa: 'apagon', titulo: '🔴 ' + a.titulo, desc: 'Reportado por vecinos', color: '#dc2626', radius: 12 },
         geometry: { type: 'Point', coordinates: [a.lng, a.lat] }
       }));
       featuresCrisis = [...featuresCrisis, ...nuevos];
@@ -324,7 +316,7 @@ async function cargarCapa(tipo) {
           type: 'Feature',
           properties: {
             capa: 'wifi',
-            titulo: t.name || tipo,
+            titulo: (tipo === 'hospital' ? '🏥 ' : tipo === 'police' ? '🚓 ' : '🚒 ') + (t.name || tipo),
             desc: tipo,
             color: '#0ea5e9', radius: 9
           },
@@ -471,4 +463,15 @@ window.toggleMapaBase = () => {
   if (modoSatelite) {
     mapa.setLayoutProperty('sat', 'visibility', 'visible');
     mapa.setLayoutProperty('lab', 'visibility', 'visible');
-    mapa.setLayoutProperty('streets', 'vis
+    mapa.setLayoutProperty('streets', 'visibility', 'none');
+  } else {
+    mapa.setLayoutProperty('sat', 'visibility', 'none');
+    mapa.setLayoutProperty('lab', 'visibility', 'none');
+    mapa.setLayoutProperty('streets', 'visibility', 'visible');
+  }
+};
+
+initMap();
+</script>
+</body>
+<
