@@ -170,8 +170,8 @@ function initMap() {
       },
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': '#020617' } },
-        { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-contrast': 0.06, 'raster-saturation': 0.1 } },
-        { id: 'lab', type: 'raster', source: 'lab', paint: { 'raster-opacity': 0.8 } },
+        { id: 'sat', type: 'raster', source: 'sat' },
+        { id: 'lab', type: 'raster', source: 'lab', paint: { 'raster-opacity': 0.85 } },
         { id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' } }
       ]
     },
@@ -467,4 +467,5 @@ async function obtenerDireccion(lat, lng) {
     const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json`);
     const data = await res.json();
     if (data.address) {
- 
+      const a = data.address;
+      return { titulo: a.Match_a
