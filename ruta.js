@@ -1,25 +1,8 @@
-// ===== NAVEGACIÓN AVANZADA v-aGo (sobrescribe calcularRuta) =====
 const ORS_KEY_RUTA = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWEzNjkyNTQ1MjJiM2Y1MDM4YjU4MjEzM2Q5IiwiaCI6Im11cm11cjY0In0=';
 
-function decodePolylineRuta(str) {
-  let index = 0, lat = 0, lng = 0;
-  const coords = [];
-  while (index < str.length) {
-    let b, shift = 0, result = 0;
-    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
-    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
-    shift = 0; result = 0;
-    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
-    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
-    coords.push([lng / 1000, lat / 1000]);
-  }
-  return coords;
-}
-
 window.calcularRuta = async function(origen, destino) {
-  // 1. HeiGIT/ORS
   try {
-    const res = await fetch('https://api.heigit.org/v2/directions/driving-car', {
+    const res = await fetch('https://api.heigit.org/v2/directions/driving-car/geojson', {
       method: 'POST',
       headers: {
         'Authorization': ORS_KEY_RUTA,
@@ -32,23 +15,22 @@ window.calcularRuta = async function(origen, destino) {
       })
     });
     const data = await res.json();
-    if (data.routes && data.routes[0]) {
-      const r = data.routes[0];
-      const coords = decodePolylineRuta(r.geometry);
-      const pasos = (r.segments?.[0]?.steps || []).map(s => ({
+    if (data.features && data.features[0]) {
+      const f = data.features[0];
+      const props = f.properties;
+      const pasos = (props.segments?.[0]?.steps || []).map(s => ({
         instruccion: s.instruction,
         distancia: s.distance
       }));
       return {
-        distance: r.summary.distance * 1000,
-        duration: r.summary.duration,
-        geometry: { type: 'LineString', coordinates: coords },
+        distance: props.summary.distance,
+        duration: props.summary.duration,
+        geometry: f.geometry,
         legs: [{ steps: pasos }]
       };
     }
   } catch (e) { console.warn('HeiGIT falló:', e); }
 
-  // 2. Respaldo OSRM
   const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
   const servidores = [
     `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`,
@@ -62,9 +44,8 @@ window.calcularRuta = async function(origen, destino) {
     } catch {}
   }
 
-  // 3. Último recurso
   if (typeof rutaRecta === 'function') return rutaRecta(origen, destino);
-}
+};
 
 window.mostrarRuta = function(ruta, destinoNombre) {
   const panel = document.getElementById('route-panel');
@@ -92,11 +73,9 @@ window.mostrarRuta = function(ruta, destinoNombre) {
   const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
   rutaLayer = L.polyline(coords, { color: '#00d4ff', weight: 6 }).addTo(mapa);
 
-  // Sombra debajo
   if (window.rutaSombra) mapa.removeLayer(window.rutaSombra);
   window.rutaSombra = L.polyline(coords, { color: '#000', weight: 10, opacity: 0.35 }).addTo(mapa);
 
-  // Marcador de destino
   if (window.marcadorDestinoRuta) mapa.removeLayer(window.marcadorDestinoRuta);
   const fin = coords[coords.length - 1];
   const icono = L.divIcon({ html: '<div style="font-size:22px">🏁</div>', iconSize: [22,22], iconAnchor: [11,22] });
