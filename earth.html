@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>v-aGo Earth · Capas de Crisis</title>
+<title>v-aGo Earth · Clima y Luz en Vivo</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
@@ -75,6 +75,19 @@
     background: rgba(15,23,42,0.9); color: #fff; border-radius: 12px; padding: 10px 14px;
     font-size: 0.78rem; border: 1px solid rgba(255,255,255,0.15); display: none;
   }
+
+  /* Botones de reporte de luz */
+  .luz-btns {
+    position: absolute; bottom: 90px; left: 12px; right: 12px; z-index: 10;
+    display: flex; gap: 8px; display: none;
+  }
+  .luz-btn {
+    flex: 1; padding: 11px 8px; border-radius: 12px; border: none;
+    font-size: 0.82rem; font-weight: 700; color: #fff; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .btn-sinluz { background: #dc2626; }
+  .btn-conluz { background: #16a34a; }
 </style>
 </head>
 <body>
@@ -90,18 +103,22 @@
 <div class="results-panel" id="results-panel"></div>
 
 <div class="capas-panel" id="capas-panel">
-  <h3>🚨 Capas de Crisis en Vivo</h3>
+  <h3>🚨 Capas en Vivo</h3>
   <div class="capa-row">
-    <span>🔥 Incendios satelitales</span>
-    <div class="switch" id="sw-fuego" onclick="toggleCapa('fuego')"></div>
+    <span>🌧️ Radar de lluvia (RainViewer)</span>
+    <div class="switch" id="sw-lluvia" onclick="toggleCapa('lluvia')"></div>
   </div>
   <div class="capa-row">
-    <span>🌧️ Clima y lluvia</span>
+    <span>🌡️ Clima en vivo (Open-Meteo)</span>
     <div class="switch" id="sw-clima" onclick="toggleCapa('clima')"></div>
   </div>
   <div class="capa-row">
-    <span>🔴 Apagones reportados</span>
-    <div class="switch" id="sw-apagon" onclick="toggleCapa('apagon')"></div>
+    <span>💡 Zonas con luz / sin luz</span>
+    <div class="switch" id="sw-luz" onclick="toggleCapa('luz')"></div>
+  </div>
+  <div class="capa-row">
+    <span>🔥 Incendios satelitales</span>
+    <div class="switch" id="sw-fuego" onclick="toggleCapa('fuego')"></div>
   </div>
   <div class="capa-row">
     <span>📶 Hospitales y bomberos</span>
@@ -113,7 +130,12 @@
   <button class="earth-btn active" id="btn-3d" onclick="toggle3D()" title="3D">3D</button>
   <button class="earth-btn" onclick="irAMiUbicacion()" title="Mi ubicación">📍</button>
   <button class="earth-btn" onclick="toggleMapaBase()" title="Satélite/Mapa">🛰️</button>
-  <button class="earth-btn" id="btn-capas" onclick="togglePanelCapas()" title="Capas de crisis">🚨</button>
+  <button class="earth-btn" id="btn-capas" onclick="togglePanelCapas()" title="Capas">🚨</button>
+</div>
+
+<div class="luz-btns" id="luz-btns">
+  <button class="luz-btn btn-sinluz" onclick="reportarLuz('sin_luz')">🔴 SIN LUZ</button>
+  <button class="luz-btn btn-conluz" onclick="reportarLuz('con_luz')">🟢 CON LUZ</button>
 </div>
 
 <div class="location-card" id="location-card">
@@ -130,10 +152,41 @@
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-let mapa, modo3D = true, modoSatelite = true;
+const DB_NAME = 'vago_db';
+let db, mapa, modo3D = true, modoSatelite = true;
 let marcadorUsuario = null, watchId = null;
-let capasActivas = { fuego: false, clima: false, apagon: false, wifi: false };
+let capasActivas = { lluvia: false, clima: false, luz: false, fuego: false, wifi: false };
 let featuresCrisis = [];
+let rainLayerAdded = false;
+
+function abrirDB() {
+  return new Promise((resolve) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('luz_reportes')) {
+        d.createObjectStore('luz_reportes', { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => { db = req.result; resolve(); };
+  });
+}
+
+function guardarReporteLuz(r) {
+  return new Promise((resolve) => {
+    const tx = db.transaction('luz_reportes', 'readwrite');
+    tx.objectStore('luz_reportes').add(r);
+    tx.oncomplete = resolve;
+  });
+}
+
+function obtenerReportesLuz() {
+  return new Promise((resolve) => {
+    const tx = db.transaction('luz_reportes', 'readonly');
+    const req = tx.objectStore('luz_reportes').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+  });
+}
 
 function initMap() {
   mapa = new maplibregl.Map({
@@ -225,24 +278,133 @@ async function toggleCapa(tipo) {
   capasActivas[tipo] = !capasActivas[tipo];
   document.getElementById('sw-' + tipo).classList.toggle('on', capasActivas[tipo]);
 
+  if (tipo === 'luz') {
+    document.getElementById('luz-btns').style.display = capasActivas.luz ? 'flex' : 'none';
+  }
+
   if (capasActivas[tipo]) {
     await cargarCapa(tipo);
   } else {
-    featuresCrisis = featuresCrisis.filter(f => f.properties.capa !== tipo);
-    actualizarCrisis();
+    if (tipo === 'lluvia' && rainLayerAdded) {
+      if (mapa.getLayer('rainviewer')) mapa.removeLayer('rainviewer');
+      rainLayerAdded = false;
+    } else {
+      featuresCrisis = featuresCrisis.filter(f => f.properties.capa !== tipo);
+      actualizarCrisis();
+    }
   }
 }
 
 async function cargarCapa(tipo) {
   const info = document.getElementById('info-capa');
   info.style.display = 'block';
-  info.textContent = `Cargando capa ${tipo}...`;
+  info.textContent = `Cargando ${tipo}...`;
 
   try {
+    if (tipo === 'lluvia') {
+      // Radar de precipitación en vivo de RainViewer
+      const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+      const data = await res.json();
+      const path = data.radar && data.radar.past && data.radar.past.length
+        ? data.radar.past[data.radar.past.length - 1].path
+        : null;
+      if (path) {
+        if (!mapa.getSource('rain')) {
+          mapa.addSource('rain', {
+            type: 'raster',
+            tiles: [`https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`],
+            tileSize: 256
+          });
+        }
+        if (!mapa.getLayer('rainviewer')) {
+          mapa.addLayer({ id: 'rainviewer', type: 'raster', source: 'rain', paint: { 'raster-opacity': 0.65 } }, 'crisis-circles');
+          rainLayerAdded = true;
+        }
+        info.textContent = '🌧️ Radar de lluvia en vivo activado.';
+      }
+    }
+
+    if (tipo === 'clima') {
+      const ciudades = [
+        { nombre: 'Caracas', lat: 10.496, lng: -66.848 },
+        { nombre: 'Maracaibo', lat: 10.642, lng: -71.612 },
+        { nombre: 'Valencia', lat: 10.162, lng: -68.007 },
+        { nombre: 'Barquisimeto', lat: 10.067, lng: -69.322 },
+        { nombre: 'Mérida', lat: 8.598, lng: -71.145 },
+        { nombre: 'San Cristóbal', lat: 7.766, lng: -72.225 },
+        { nombre: 'Puerto La Cruz', lat: 10.213, lng: -64.632 }
+      ];
+      const nuevos = [];
+      for (const c of ciudades) {
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,precipitation,wind_speed_10m,relative_humidity_2m`);
+        const data = await res.json();
+        const cur = data.current || {};
+        const temp = cur.temperature_2m ?? '—';
+        const lluvia = cur.precipitation ?? 0;
+        const viento = cur.wind_speed_10m ?? '—';
+        const hum = cur.relative_humidity_2m ?? '—';
+        nuevos.push({
+          type: 'Feature',
+          properties: {
+            capa: 'clima',
+            titulo: `🌡️ ${c.nombre} ${temp}°C`,
+            desc: `Lluvia: ${lluvia} mm · Viento: ${viento} km/h · Humedad: ${hum}%`,
+            color: lluvia > 0 ? '#2563eb' : '#f59e0b',
+            radius: 11
+          },
+          geometry: { type: 'Point', coordinates: [c.lng, c.lat] }
+        });
+      }
+      featuresCrisis = [...featuresCrisis, ...nuevos];
+      info.textContent = '🌡️ Clima en vivo cargado.';
+    }
+
+    if (tipo === 'luz') {
+      const reportes = await obtenerReportesLuz();
+      const zonasBase = [
+        { nombre: 'Caracas', lat: 10.496, lng: -66.848 },
+        { nombre: 'Maracaibo', lat: 10.642, lng: -71.612 },
+        { nombre: 'Valencia', lat: 10.162, lng: -68.007 },
+        { nombre: 'Barquisimeto', lat: 10.067, lng: -69.322 },
+        { nombre: 'Mérida', lat: 8.598, lng: -71.145 }
+      ];
+      const nuevos = zonasBase.map(z => {
+        const cercanos = reportes.filter(r => Math.abs(r.lat - z.lat) < 0.5 && Math.abs(r.lng - z.lng) < 0.5);
+        const ultimo = cercanos.sort((a, b) => b.timestamp - a.timestamp)[0];
+        const conLuz = ultimo ? ultimo.tipo === 'con_luz' : null;
+        return {
+          type: 'Feature',
+          properties: {
+            capa: 'luz',
+            titulo: `${conLuz === true ? '🟢' : conLuz === false ? '🔴' : '⚪'} ${z.nombre}`,
+            desc: conLuz === true ? 'Con luz reportada' : conLuz === false ? 'Sin luz reportada' : 'Sin reportes recientes',
+            color: conLuz === true ? '#16a34a' : conLuz === false ? '#dc2626' : '#64748b',
+            radius: 13
+          },
+          geometry: { type: 'Point', coordinates: [z.lng, z.lat] }
+        };
+      });
+
+      // Agregar también los reportes ciudadanos directos
+      const reportesFeatures = reportes.slice(-30).map((r, i) => ({
+        type: 'Feature',
+        properties: {
+          capa: 'luz',
+          titulo: r.tipo === 'con_luz' ? '🟢 Con luz' : '🔴 Sin luz',
+          desc: `Reportado ${new Date(r.timestamp).toLocaleString()}`,
+          color: r.tipo === 'con_luz' ? '#16a34a' : '#dc2626',
+          radius: 8
+        },
+        geometry: { type: 'Point', coordinates: [r.lng, r.lat] }
+      }));
+
+      featuresCrisis = [...featuresCrisis, ...nuevos, ...reportesFeatures];
+      info.textContent = `💡 Zonas con luz actualizadas (${reportes.length} reportes).`;
+    }
+
     if (tipo === 'fuego') {
-      // Incendios de ejemplo (NASA FIRMS puede bloquear CORS en móvil)
       const focos = [
-        { lat: 8.2, lng: -63.5, nombre: 'Foco activo Guayana' },
+        { lat: 8.2, lng: -63.5, nombre: 'Foco Guayana' },
         { lat: 9.8, lng: -67.4, nombre: 'Foco Aragua' },
         { lat: 10.1, lng: -70.5, nombre: 'Foco Zulia' }
       ];
@@ -252,53 +414,7 @@ async function cargarCapa(tipo) {
         geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
       }));
       featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = `🔥 Focos de incendio cargados: ${nuevos.length}`;
-    }
-
-    if (tipo === 'clima') {
-      const ciudades = [
-        { nombre: 'Caracas', lat: 10.496, lng: -66.848 },
-        { nombre: 'Maracaibo', lat: 10.642, lng: -71.612 },
-        { nombre: 'Valencia', lat: 10.162, lng: -68.007 },
-        { nombre: 'Barquisimeto', lat: 10.067, lng: -69.322 },
-        { nombre: 'Mérida', lat: 8.598, lng: -71.145 }
-      ];
-      const nuevos = [];
-      for (const c of ciudades) {
-        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,precipitation`);
-        const data = await res.json();
-        const cur = data.current || {};
-        const temp = cur.temperature_2m ?? '—';
-        const lluvia = cur.precipitation ?? 0;
-        nuevos.push({
-          type: 'Feature',
-          properties: {
-            capa: 'clima',
-            titulo: `${c.nombre} ${temp}°C`,
-            desc: lluvia > 0 ? `Lluvia: ${lluvia} mm` : 'Sin lluvia',
-            color: lluvia > 0 ? '#2563eb' : '#f59e0b',
-            radius: 10
-          },
-          geometry: { type: 'Point', coordinates: [c.lng, c.lat] }
-        });
-      }
-      featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = '🌧️ Clima cargado en ciudades principales.';
-    }
-
-    if (tipo === 'apagon') {
-      const apagones = [
-        { titulo: 'Sin luz Caracas', lat: 10.496, lng: -66.848 },
-        { titulo: 'Sin luz Maracaibo', lat: 10.642, lng: -71.612 },
-        { titulo: 'Sin luz Valencia', lat: 10.162, lng: -68.007 }
-      ];
-      const nuevos = apagones.map(a => ({
-        type: 'Feature',
-        properties: { capa: 'apagon', titulo: '🔴 ' + a.titulo, desc: 'Reportado por vecinos', color: '#dc2626', radius: 12 },
-        geometry: { type: 'Point', coordinates: [a.lng, a.lat] }
-      }));
-      featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = '🔴 Apagones reportados cargados.';
+      info.textContent = '🔥 Focos de incendio cargados.';
     }
 
     if (tipo === 'wifi') {
@@ -324,13 +440,24 @@ async function cargarCapa(tipo) {
         };
       });
       featuresCrisis = [...featuresCrisis, ...nuevos];
-      info.textContent = `📶 Puntos de auxilio cercanos: ${nuevos.length}`;
+      info.textContent = `📶 Puntos de auxilio: ${nuevos.length}`;
     }
 
     actualizarCrisis();
     setTimeout(() => { info.style.display = 'none'; }, 4000);
   } catch (e) {
-    info.textContent = `Error cargando capa ${tipo}.`;
+    info.textContent = `Error cargando ${tipo}.`;
+  }
+}
+
+async function reportarLuz(tipo) {
+  const pos = marcadorUsuario ? marcadorUsuario.getLngLat() : mapa.getCenter();
+  await guardarReporteLuz({ tipo, lat: pos.lat, lng: pos.lng, timestamp: Date.now() });
+  alert(tipo === 'sin_luz' ? '🔴 Reporte sin luz guardado.' : '🟢 Reporte con luz guardado.');
+  // Recargar capa de luz si está activa
+  if (capasActivas.luz) {
+    featuresCrisis = featuresCrisis.filter(f => f.properties.capa !== 'luz');
+    await cargarCapa('luz');
   }
 }
 
@@ -357,121 +484,4 @@ function buscarLugar(texto) {
         panel.innerHTML = candidatos.map(c => {
           const nombre = c.attributes.PlaceName || c.address || 'Lugar';
           const ciudad = [c.attributes.City, c.attributes.RegionAbbr].filter(Boolean).join(', ');
-          const lng = c.location.x, lat = c.location.y;
-          const safeName = nombre.replace(/'/g, '');
-          return `
-            <div class="result-item" onclick="irAResultado(${lat}, ${lng}, '${safeName}')">
-              <strong>${nombre}</strong>
-              <div class="sub">${ciudad}</div>
-            </div>
-          `;
-        }).join('');
-        return;
-      }
-      panel.innerHTML = `<div class="result-item">Sin resultados para "${texto}"</div>`;
-    } catch {
-      panel.innerHTML = `<div class="result-item">Error de red al buscar.</div>`;
-    }
-  }, 450);
-}
-
-window.irAResultado = (lat, lng, nombre) => {
-  document.getElementById('results-panel').style.display = 'none';
-  document.getElementById('search-input').value = nombre;
-  mapa.flyTo({ center: [lng, lat], zoom: 15, pitch: modo3D ? 60 : 0, bearing: modo3D ? -15 : 0, speed: 1.2 });
-};
-
-window.limpiarBusqueda = () => {
-  document.getElementById('search-input').value = '';
-  document.getElementById('results-panel').style.display = 'none';
-};
-
-async function obtenerDireccionCompleta(lat, lng) {
-  try {
-    const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json&outFields=Match_addr,Address,City,RegionAbbr,CountryCode`);
-    const data = await res.json();
-    if (data.address) {
-      const a = data.address;
-      const titulo = a.Match_addr || a.LongLabel || a.ShortLabel || 'Ubicación actual';
-      const direccion = [a.City, a.RegionAbbr, a.CountryCode].filter(Boolean).join(', ');
-      return { titulo, direccion: direccion || titulo };
-    }
-  } catch {}
-
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es&zoom=18&addressdetails=1`);
-    const data = await res.json();
-    const a = data.address || {};
-    const calle = a.road || a.pedestrian || a.footway || a.neighbourhood || a.suburb;
-    const ciudad = a.city || a.town || a.village || a.municipality || a.county;
-    const estado = a.state;
-    if (calle || ciudad) {
-      return {
-        titulo: calle || 'Área residencial',
-        direccion: [a.suburb, ciudad, estado].filter(Boolean).join(', ')
-      };
-    }
-  } catch {}
-
-  return { titulo: 'Ubicación actual', direccion: 'Sin datos de dirección' };
-}
-
-window.irAMiUbicacion = () => {
-  if (!navigator.geolocation) return alert('Geolocalización no disponible');
-  const card = document.getElementById('location-card');
-  card.style.display = 'block';
-  document.getElementById('loc-address').textContent = 'Obteniendo dirección detallada...';
-
-  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-
-  watchId = navigator.geolocation.watchPosition(
-    async (pos) => {
-      const lat = pos.coords.latitude, lng = pos.coords.longitude;
-      const alt = pos.coords.altitude, acc = pos.coords.accuracy;
-
-      if (!marcadorUsuario) {
-        const el = document.createElement('div');
-        el.style.cssText = 'width:18px;height:18px;background:#8ab4f8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(138,180,248,0.35),0 0 14px #8ab4f8;';
-        marcadorUsuario = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(mapa);
-      } else marcadorUsuario.setLngLat([lng, lat]);
-
-      mapa.flyTo({ center: [lng, lat], zoom: 17, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
-
-      document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
-      document.getElementById('loc-altitude').textContent = alt ? `Altitud: ${Math.round(alt)} m` : 'Altitud: —';
-      document.getElementById('loc-precision').textContent = `Precisión: ±${Math.round(acc)} m`;
-
-      const { titulo, direccion } = await obtenerDireccionCompleta(lat, lng);
-      document.getElementById('loc-title').textContent = titulo;
-      document.getElementById('loc-address').textContent = direccion;
-    },
-    () => alert('Activa el permiso de ubicación en tu navegador.'),
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
-  );
-};
-
-window.toggle3D = () => {
-  modo3D = !modo3D;
-  const btn = document.getElementById('btn-3d');
-  btn.classList.toggle('active', modo3D);
-  btn.textContent = modo3D ? '3D' : '2D';
-  mapa.easeTo({ pitch: modo3D ? 60 : 0, bearing: modo3D ? -15 : 0, duration: 800 });
-};
-
-window.toggleMapaBase = () => {
-  modoSatelite = !modoSatelite;
-  if (modoSatelite) {
-    mapa.setLayoutProperty('sat', 'visibility', 'visible');
-    mapa.setLayoutProperty('lab', 'visibility', 'visible');
-    mapa.setLayoutProperty('streets', 'visibility', 'none');
-  } else {
-    mapa.setLayoutProperty('sat', 'visibility', 'none');
-    mapa.setLayoutProperty('lab', 'visibility', 'none');
-    mapa.setLayoutProperty('streets', 'visibility', 'visible');
-  }
-};
-
-initMap();
-</script>
-</body>
-<
+          const
