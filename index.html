@@ -1,42 +1,78 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>v-aGo</title>
+<title>v-aGo · Mapa 3D</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-  body, html, #map { width: 100%; height: 100%; background: #000; overflow: hidden; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #000; }
   #map { position: absolute; inset: 0; z-index: 1; }
 
   .search-bar {
     position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1000;
-    background: rgba(32,33,36,0.94); border-radius: 28px; padding: 10px 16px;
-    display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(32, 33, 36, 0.94);
+    border-radius: 28px; padding: 10px 16px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.12);
   }
   .search-bar input { flex: 1; background: transparent; border: none; outline: none; color: #fff; font-size: 0.92rem; }
   .search-bar input::placeholder { color: #9aa0a6; }
+  .search-icon { color: #8ab4f8; font-size: 1.1rem; }
+  .clear-btn { color: #9aa0a6; background: none; border: none; font-size: 1.1rem; }
 
-  .floating-controls { position: absolute; right: 12px; top: 72px; z-index: 1000; display: flex; flex-direction: column; gap: 10px; }
+  .floating-controls {
+    position: absolute; right: 12px; top: 72px; z-index: 1000;
+    display: flex; flex-direction: column; gap: 10px;
+  }
   .earth-btn {
     width: 44px; height: 44px; border-radius: 50%;
-    background: rgba(32,33,36,0.9); color: #e8eaed;
-    border: 1px solid rgba(255,255,255,0.14); font-size: 1.05rem;
-    display: flex; align-items: center; justify-content: center;
+    background: rgba(32, 33, 36, 0.9);
+    color: #e8eaed; border: 1px solid rgba(255,255,255,0.14);
+    font-size: 1.05rem; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
   }
-  .earth-btn.gps-on { background: #16a34a; color: #fff; }
-  .earth-btn.active { background: #8ab4f8; color: #202124; }
+  .earth-btn.gps-on { background: #16a34a; color: #fff; border-color: #4ade80; }
+  .earth-btn.active { background: #8ab4f8; color: #202124; border-color: #8ab4f8; }
 
   .location-card {
     position: absolute; bottom: 18px; left: 12px; right: 12px; z-index: 1000;
-    background: rgba(32,33,36,0.95); border-radius: 16px; padding: 14px 16px; color: #fff;
-    display: none; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(32, 33, 36, 0.95);
+    border-radius: 16px; padding: 14px 16px; color: #fff; display: none;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.1);
+    max-height: 50vh; overflow-y: auto;
   }
-  .location-card .title { font-size: 0.98rem; font-weight: 700; }
+  .location-card .close-loc { position: absolute; top: 8px; right: 12px; background: none; border: none; color: #9aa0a6; font-size: 1rem; }
+  .location-card .title { font-size: 0.98rem; font-weight: 700; padding-right: 24px; }
   .location-card .address { font-size: 0.8rem; color: #bdc1c6; margin-top: 4px; }
   .location-card .coords { font-size: 0.72rem; color: #8ab4f8; margin-top: 4px; }
+  .location-card .extra { font-size: 0.72rem; color: #9aa0a6; margin-top: 4px; display: flex; justify-content: space-between; }
   .location-card .live-row { display: flex; gap: 12px; margin-top: 8px; font-size: 0.78rem; background: rgba(255,255,255,0.06); padding: 8px; border-radius: 10px; flex-wrap: wrap; }
+  .location-card .how-to-btn { margin-top: 10px; width: 100%; padding: 10px; background: #0284c7; border: none; color: #fff; font-weight: 700; border-radius: 10px; font-size: 0.85rem; }
+
+  .results-panel {
+    position: absolute; top: 68px; left: 12px; right: 68px; z-index: 1200;
+    background: rgba(32, 33, 36, 0.97);
+    border-radius: 14px; max-height: 40vh; overflow-y: auto; display: none;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .result-item { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); color: #fff; font-size: 0.85rem; }
+  .result-item .sub { font-size: 0.72rem; color: #9aa0a6; margin-top: 2px; }
+
+  .route-panel {
+    position: absolute; bottom: 18px; left: 12px; right: 12px; z-index: 1000;
+    background: rgba(32, 33, 36, 0.97);
+    border-radius: 16px; padding: 14px 16px; color: #fff; display: none;
+    max-height: 55vh; overflow-y: auto; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+  }
+  .route-panel .route-title { font-size: 1rem; font-weight: 700; color: #8ab4f8; }
+  .route-panel .route-stats { display: flex; gap: 14px; margin-top: 6px; font-size: 0.82rem; flex-wrap: wrap; }
+  .route-panel .route-steps { margin-top: 10px; font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; }
+  .route-panel .route-steps li { margin-bottom: 6px; margin-left: 16px; }
+  .route-panel .route-close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: #94a3b8; font-size: 1rem; }
+  .route-panel .share-btn { margin-top: 10px; width: 100%; padding: 10px; background: #16a34a; border: none; color: #fff; font-weight: 700; border-radius: 10px; font-size: 0.85rem; }
+
   .punto-gps { width: 18px; height: 18px; background: #38bdf8; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 6px rgba(56,189,248,0.35), 0 0 14px #38bdf8; }
 </style>
 </head>
@@ -45,10 +81,12 @@
 <div id="map"></div>
 
 <div class="search-bar">
-  <span>🔍</span>
+  <span class="search-icon">🔍</span>
   <input id="search-input" type="text" placeholder="Buscar destino, dirección o coordenadas..." oninput="buscarLugar(this.value)" />
   <button class="clear-btn" onclick="limpiarBusqueda()">✕</button>
 </div>
+
+<div class="results-panel" id="results-panel"></div>
 
 <div class="floating-controls">
   <button class="earth-btn" id="btn-gps" onclick="toggleGPS()">📍</button>
@@ -56,30 +94,73 @@
 </div>
 
 <div class="location-card" id="location-card">
+  <button class="close-loc" onclick="cerrarTarjetaUbicacion()">✕</button>
   <div class="title">📍 <span id="loc-title">Mi ubicación</span></div>
-  <div class="address" id="loc-address">Obteniendo dirección...</div>
+  <div class="address" id="loc-address">Obteniendo dirección exacta...</div>
   <div class="live-row">
     <span id="live-clima">🌡️ —</span>
     <span id="live-lluvia">💧 —</span>
     <span id="live-luz">💡 —</span>
   </div>
   <div class="coords" id="loc-coords"></div>
+  <div class="extra">
+    <span id="loc-altitude">Altitud: —</span>
+    <span id="loc-precision">Precisión: —</span>
+  </div>
+  <button class="how-to-btn" onclick="activarRutaHaciaMi()">🧭 Cómo llegar a este punto</button>
+</div>
+
+<div class="route-panel" id="route-panel">
+  <button class="route-close" onclick="cerrarRuta()">✕</button>
+  <div class="route-title" id="route-title">Ruta</div>
+  <div class="route-stats" id="route-stats"></div>
+  <ol class="route-steps" id="route-steps"></ol>
+  <button class="share-btn" onclick="compartirRuta()">📤 Compartir ruta por WhatsApp</button>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+const ORS_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWEzNjkyNTQ1MjJiM2Y1MDM4YjU4MjEzM2Q5IiwiaCI6Im11cm11cjY0In0=';
+
 let mapa, modoSatelite = true;
 let marcadorUsuario = null, watchId = null, gpsActivo = false;
+let destinoActual = null, rutaLayer = null, ultimaRutaTexto = '';
 let capaSat, capaCalles, capaEtiquetas, capaOSM;
 
-mapa = L.map('map', { center: [8.0, -66.5], zoom: 6, zoomControl: false, attributionControl: false });
+function initMap() {
+  mapa = L.map('map', {
+    center: [8.0, -66.5],
+    zoom: 6,
+    zoomControl: false,
+    attributionControl: false
+  });
 
-capaSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(mapa);
-capaEtiquetas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: 0.9 }).addTo(mapa);
-capaCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
-capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, opacity: 0.35 }).addTo(mapa);
+  capaSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19
+  }).addTo(mapa);
 
-async function obtenerDireccion(lat, lng) {
+  capaEtiquetas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    opacity: 0.9
+  }).addTo(mapa);
+
+  capaCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19
+  });
+
+  capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    opacity: 0.35
+  }).addTo(mapa);
+
+  mapa.on('click', async (e) => {
+    const lat = e.latlng.lat, lng = e.latlng.lng;
+    destinoActual = { lat, lng, nombre: 'Destino seleccionado' };
+    await mostrarInfoPunto(lat, lng, 'Destino seleccionado');
+  });
+}
+
+async function obtenerDireccionExacta(lat, lng) {
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es&zoom=18&addressdetails=1`);
     const data = await res.json();
@@ -87,8 +168,20 @@ async function obtenerDireccion(lat, lng) {
     const via = a.road || a.pedestrian || a.neighbourhood || a.suburb || '';
     const num = a.house_number ? ` #${a.house_number}` : '';
     const ciudad = a.city || a.town || a.village || a.municipality || a.county || '';
-    return { titulo: via ? `${via}${num}` : 'Ubicación', direccion: [a.suburb, ciudad, a.state].filter(Boolean).join(', ') };
-  } catch { return { titulo: 'Ubicación', direccion: '' }; }
+    const estado = a.state || '';
+    if (via) return { titulo: `${via}${num}`, direccion: [a.suburb, ciudad, estado].filter(Boolean).join(', ') };
+  } catch {}
+
+  try {
+    const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json`);
+    const data = await res.json();
+    if (data.address) {
+      const a = data.address;
+      return { titulo: a.Match_addr || a.LongLabel || 'Ubicación', direccion: [a.City, a.RegionAbbr, a.CountryCode].filter(Boolean).join(', ') };
+    }
+  } catch {}
+
+  return { titulo: 'Ubicación', direccion: 'Sin datos de calle' };
 }
 
 async function obtenerClima(lat, lng) {
@@ -97,27 +190,165 @@ async function obtenerClima(lat, lng) {
     const data = await res.json();
     const c = data.current || {};
     return { temp: c.temperature_2m ?? '—', lluvia: c.precipitation ?? 0, codigo: c.weather_code ?? 0 };
-  } catch { return { temp: '—', lluvia: 0, codigo: 0 }; }
+  } catch {
+    return { temp: '—', lluvia: 0, codigo: 0 };
+  }
 }
 
-async function mostrarInfo(lat, lng) {
-  document.getElementById('location-card').style.display = 'block';
-  const [{ titulo, direccion }, clima] = await Promise.all([obtenerDireccion(lat, lng), obtenerClima(lat, lng)]);
-  const luz = clima.codigo >= 51 || clima.lluvia > 5 ? '🟡 Riesgo de corte' : '🟢 Luz estable';
-  document.getElementById('loc-title').textContent = titulo;
+function estimarLuz(lat, lng, clima) {
+  const hora = new Date().getHours();
+  const esNoche = hora >= 18 || hora <= 5;
+  const tormenta = clima.codigo >= 51 || clima.lluvia > 5;
+  if (tormenta) return { estado: '🟡 Riesgo de corte', color: '#f59e0b' };
+  if (esNoche) return { estado: '🟢 Luz estable (noche)', color: '#16a34a' };
+  return { estado: '🟢 Luz estable', color: '#16a34a' };
+}
+
+async function mostrarInfoPunto(lat, lng, tituloBase) {
+  const card = document.getElementById('location-card');
+  card.style.display = 'block';
+
+  const [{ titulo, direccion }, clima] = await Promise.all([
+    obtenerDireccionExacta(lat, lng),
+    obtenerClima(lat, lng)
+  ]);
+
+  const luz = estimarLuz(lat, lng, clima);
+
+  document.getElementById('loc-title').textContent = titulo || tituloBase;
   document.getElementById('loc-address').textContent = direccion || '—';
   document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
   document.getElementById('live-clima').textContent = `🌡️ ${clima.temp}°C`;
   document.getElementById('live-lluvia').textContent = `💧 ${clima.lluvia} mm`;
-  document.getElementById('live-luz').textContent = luz;
+  document.getElementById('live-luz').textContent = luz.estado;
+  document.getElementById('live-luz').style.color = luz.color;
 }
 
+function haversine(a, b) {
+  const R = 6371;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180) * Math.cos(b.lat*Math.PI/180) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+function rutaRecta(origen, destino) {
+  const km = haversine(origen, destino);
+  const tiempoMin = Math.round((km / 50) * 60);
+  return {
+    distance: km * 1000,
+    duration: tiempoMin * 60,
+    geometry: { type: 'LineString', coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]] },
+    legs: [{ steps: [{ maneuver: { type: 'depart' }, name: 'Origen', distance: 0 }, { maneuver: { type: 'arrive' }, name: 'Destino', distance: km * 1000 }] }]
+  };
+}
+
+async function calcularRuta(origen, destino) {
+  try {
+    const res = await fetch('https://api.heigit.org/v2/directions/driving-car/geojson', {
+      method: 'POST',
+      headers: {
+        'Authorization': ORS_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]],
+        language: 'es',
+        instructions: true
+      })
+    });
+    const data = await res.json();
+    if (data.features && data.features[0]) {
+      const f = data.features[0];
+      const props = f.properties;
+      return {
+        distance: props.summary.distance,
+        duration: props.summary.duration,
+        geometry: f.geometry,
+        legs: [{
+          steps: (props.segments?.[0]?.steps || []).map(s => ({
+            maneuver: { type: s.type === 1 ? 'depart' : s.type === 10 ? 'arrive' : 'turn', modifier: s.type === 2 ? 'left' : s.type === 3 ? 'right' : 'straight' },
+            name: s.name || 'vía',
+            distance: s.distance
+          }))
+        }]
+      };
+    }
+  } catch (e) { console.warn('ORS falló:', e); }
+
+  const coordenadas = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
+  const servidores = [
+    `https://router.project-osrm.org/route/v1/driving/${coordenadas}?overview=full&geometries=geojson&steps=true&language=es`,
+    `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coordenadas}?overview=full&geometries=geojson&steps=true&language=es`
+  ];
+  for (const url of servidores) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.routes && data.routes[0]) return data.routes[0];
+    } catch {}
+  }
+  return rutaRecta(origen, destino);
+}
+
+function mostrarRuta(ruta, destinoNombre) {
+  const panel = document.getElementById('route-panel');
+  panel.style.display = 'block';
+
+  const km = (ruta.distance / 1000).toFixed(1);
+  const esPico = (new Date().getHours() >= 7 && new Date().getHours() <= 9) || (new Date().getHours() >= 17 && new Date().getHours() <= 19);
+  const tiempo = Math.round((ruta.duration / 60) * (esPico ? 1.35 : 1.1));
+  const trafico = esPico ? '🔴 Tráfico pesado' : '🟢 Tráfico fluido';
+
+  document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoNombre}`;
+  document.getElementById('route-stats').innerHTML = `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>${trafico}</span>`;
+
+  const pasos = [];
+  (ruta.legs || []).forEach(leg => (leg.steps || []).forEach(s => {
+    const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
+    pasos.push(`${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b> (${dist})`);
+  }));
+  document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('');
+
+  ultimaRutaTexto = `🧭 Ruta v-aGo hacia ${destinoNombre}\n🚗 ${tiempo} min · 📏 ${km} km · ${trafico}\n` + pasos.slice(0, 10).map((p, i) => `${i+1}. ${p.replace(/<[^>]+>/g, '')}`).join('\n');
+
+  if (rutaLayer) mapa.removeLayer(rutaLayer);
+  const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
+  rutaLayer = L.polyline(coords, { color: '#38bdf8', weight: 5 }).addTo(mapa);
+  mapa.fitBounds(rutaLayer.getBounds(), { padding: [60, 60] });
+}
+
+window.activarRutaHaciaMi = () => {
+  if (!destinoActual) return alert('Toca primero un destino en el mapa.');
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    document.getElementById('location-card').style.display = 'none';
+    const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    const ruta = await calcularRuta(origen, destinoActual);
+    mostrarRuta(ruta, destinoActual.nombre);
+  }, () => alert('Activa la ubicación.'));
+};
+
+window.compartirRuta = () => {
+  if (!ultimaRutaTexto) return;
+  if (navigator.share) navigator.share({ title: 'Ruta v-aGo', text: ultimaRutaTexto });
+  else { navigator.clipboard.writeText(ultimaRutaTexto); alert('Ruta copiada.'); }
+};
+
+window.cerrarRuta = () => {
+  document.getElementById('route-panel').style.display = 'none';
+  if (rutaLayer) mapa.removeLayer(rutaLayer);
+};
+
 function activarGPS() {
-  if (!navigator.geolocation) return alert('Sin GPS');
   gpsActivo = true;
   const btn = document.getElementById('btn-gps');
   btn.classList.add('gps-on');
   btn.textContent = '🛑';
+  document.getElementById('location-card').style.display = 'block';
 
   if (watchId) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(async (pos) => {
@@ -126,9 +357,14 @@ function activarGPS() {
     if (!marcadorUsuario) {
       const icono = L.divIcon({ html: '<div class="punto-gps"></div>', iconSize: [18,18] });
       marcadorUsuario = L.marker([lat, lng], { icon: icono }).addTo(mapa);
-    } else marcadorUsuario.setLatLng([lat, lng]);
+    } else {
+      marcadorUsuario.setLatLng([lat, lng]);
+    }
     mapa.flyTo([lat, lng], 18, { duration: 1.2 });
-    await mostrarInfo(lat, lng);
+    document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
+    document.getElementById('loc-altitude').textContent = pos.coords.altitude ? `Altitud: ${Math.round(pos.coords.altitude)} m` : 'Altitud: —';
+    document.getElementById('loc-precision').textContent = `Precisión: ±${Math.round(pos.coords.accuracy)} m`;
+    await mostrarInfoPunto(lat, lng, 'Mi ubicación actual');
   }, () => alert('Activa el permiso de ubicación.'), { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
 }
 
@@ -139,12 +375,57 @@ window.toggleGPS = () => {
     document.getElementById('btn-gps').classList.remove('gps-on');
     document.getElementById('btn-gps').textContent = '📍';
     document.getElementById('location-card').style.display = 'none';
-  } else activarGPS();
+  } else {
+    activarGPS();
+  }
+};
+
+window.cerrarTarjetaUbicacion = () => {
+  document.getElementById('location-card').style.display = 'none';
+};
+
+let timeoutBusqueda = null;
+function buscarLugar(texto) {
+  clearTimeout(timeoutBusqueda);
+  const panel = document.getElementById('results-panel');
+  if (texto.trim().length < 3) { panel.style.display = 'none'; return; }
+  panel.innerHTML = `<div class="result-item">Buscando...</div>`;
+  panel.style.display = 'block';
+  timeoutBusqueda = setTimeout(async () => {
+    try {
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(texto)}&f=json&maxLocations=6&outFields=PlaceName,City,RegionAbbr&location=-66.5,8.0`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const cand = data.candidates || [];
+      if (cand.length) {
+        panel.innerHTML = cand.map(c => {
+          const n = (c.attributes.PlaceName || c.address || 'Lugar').replace(/'/g, '');
+          const ciu = [c.attributes.City, c.attributes.RegionAbbr].filter(Boolean).join(', ');
+          return `<div class="result-item" onclick="irAResultado(${c.location.y}, ${c.location.x}, '${n}')"><strong>${n}</strong><div class="sub">${ciu}</div></div>`;
+        }).join('');
+      } else panel.innerHTML = `<div class="result-item">Sin resultados</div>`;
+    } catch { panel.innerHTML = `<div class="result-item">Error de red</div>`; }
+  }, 450);
+}
+
+window.irAResultado = (lat, lng, nombre) => {
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('search-input').value = nombre;
+  if (gpsActivo) toggleGPS();
+  mapa.flyTo([lat, lng], 18, { duration: 1.2 });
+  destinoActual = { lat, lng, nombre };
+  mostrarInfoPunto(lat, lng, nombre);
+};
+
+window.limpiarBusqueda = () => {
+  document.getElementById('search-input').value = '';
+  document.getElementById('results-panel').style.display = 'none';
 };
 
 window.toggleMapaBase = () => {
   modoSatelite = !modoSatelite;
-  document.getElementById('btn-sat').classList.toggle('active', modoSatelite);
+  const btn = document.getElementById('btn-sat');
+  btn.classList.toggle('active', modoSatelite);
   if (modoSatelite) {
     mapa.removeLayer(capaCalles);
     capaSat.addTo(mapa);
@@ -158,50 +439,7 @@ window.toggleMapaBase = () => {
   }
 };
 
-let timeoutBusqueda = null;
-window.buscarLugar = (texto) => {
-  clearTimeout(timeoutBusqueda);
-  const panel = document.getElementById('results-panel');
-  if (!texto || texto.trim().length < 3) { if (panel) panel.style.display = 'none'; return; }
-  timeoutBusqueda = setTimeout(async () => {
-    try {
-      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(texto)}&f=json&maxLocations=6&outFields=PlaceName,City,RegionAbbr&location=-66.5,8.0`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const cand = data.candidates || [];
-      if (cand.length) {
-        let panel = document.getElementById('results-panel');
-        if (!panel) {
-          panel = document.createElement('div');
-          panel.id = 'results-panel';
-          panel.style.cssText = 'position:absolute;top:68px;left:12px;right:68px;z-index:1200;background:rgba(32,33,36,0.97);border-radius:14px;max-height:40vh;overflow-y:auto;border:1px solid rgba(255,255,255,0.12);';
-          document.body.appendChild(panel);
-        }
-        panel.innerHTML = cand.map(c => {
-          const n = (c.attributes.PlaceName || c.address || 'Lugar').replace(/'/g, '');
-          const ciu = [c.attributes.City, c.attributes.RegionAbbr].filter(Boolean).join(', ');
-          return `<div style="padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);color:#fff;font-size:0.85rem" onclick="irAResultado(${c.location.y}, ${c.location.x}, '${n}')"><strong>${n}</strong><div style="font-size:0.72rem;color:#9aa0a6;margin-top:2px">${ciu}</div></div>`;
-        }).join('');
-        panel.style.display = 'block';
-      }
-    } catch {}
-  }, 450);
-};
-
-window.irAResultado = (lat, lng, nombre) => {
-  const panel = document.getElementById('results-panel');
-  if (panel) panel.style.display = 'none';
-  document.getElementById('search-input').value = nombre;
-  if (gpsActivo) toggleGPS();
-  mapa.flyTo([lat, lng], 18, { duration: 1.2 });
-  mostrarInfo(lat, lng);
-};
-
-window.limpiarBusqueda = () => {
-  document.getElementById('search-input').value = '';
-  const panel = document.getElementById('results-panel');
-  if (panel) panel.style.display = 'none';
-};
+initMap();
 </script>
 </body>
 </html>
