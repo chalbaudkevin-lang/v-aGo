@@ -12,7 +12,6 @@
   body, html { width: 100%; height: 100%; overflow: hidden; background: #000; }
   #map { position: absolute; inset: 0; z-index: 1; }
 
-  /* Barra superior estilo Earth */
   .search-bar {
     position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
     background: rgba(32, 33, 36, 0.92); backdrop-filter: blur(10px);
@@ -27,7 +26,6 @@
   .search-icon { color: #8ab4f8; font-size: 1.1rem; }
   .clear-btn { color: #9aa0a6; background: none; border: none; font-size: 1.1rem; cursor: pointer; }
 
-  /* Botones flotantes */
   .floating-controls {
     position: absolute; right: 12px; top: 72px; z-index: 10;
     display: flex; flex-direction: column; gap: 10px;
@@ -41,7 +39,6 @@
   }
   .earth-btn.active { background: #8ab4f8; color: #202124; border-color: #8ab4f8; }
 
-  /* Tarjeta inferior de ubicación */
   .location-card {
     position: absolute; bottom: 18px; left: 12px; right: 12px; z-index: 10;
     background: rgba(32, 33, 36, 0.94); backdrop-filter: blur(10px);
@@ -54,7 +51,6 @@
   .location-card .coords { font-size: 0.74rem; color: #8ab4f8; margin-top: 4px; }
   .location-card .extra { font-size: 0.74rem; color: #9aa0a6; margin-top: 4px; display: flex; justify-content: space-between; }
 
-  /* Panel de resultados de búsqueda */
   .results-panel {
     position: absolute; top: 68px; left: 12px; right: 68px; z-index: 12;
     background: rgba(32, 33, 36, 0.96); backdrop-filter: blur(10px);
@@ -149,7 +145,7 @@ function initMap() {
   });
 }
 
-// ===== BUSCADOR: Photon primero, Nominatim respaldo =====
+// ===== BUSCADOR CON ARCGIS + RESPALDO NOMINATIM =====
 let timeoutBusqueda = null;
 function buscarLugar(texto) {
   clearTimeout(timeoutBusqueda);
@@ -161,22 +157,22 @@ function buscarLugar(texto) {
 
   timeoutBusqueda = setTimeout(async () => {
     try {
-      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(texto)}&limit=6&lang=es`);
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(texto)}&f=json&maxLocations=6&outFields=PlaceName,Addr_type,City,RegionAbbr&location=-66.5,8.0`;
+      const res = await fetch(url);
       const data = await res.json();
-      const feats = (data.features || []).filter(f => f.geometry && f.geometry.coordinates);
+      const candidatos = data.candidates || [];
 
-      if (feats.length > 0) {
-        panel.innerHTML = feats.map(f => {
-          const p = f.properties || {};
-          const nombre = [p.name, p.street].filter(Boolean).join(' · ') || 'Lugar';
-          const sub = [p.city, p.state, p.country].filter(Boolean).join(', ');
-          const lng = f.geometry.coordinates[0];
-          const lat = f.geometry.coordinates[1];
-          const safeName = (nombre + ', ' + sub).replace(/'/g, '');
+      if (candidatos.length > 0) {
+        panel.innerHTML = candidatos.map(c => {
+          const nombre = c.attributes.PlaceName || c.address || 'Lugar';
+          const ciudad = [c.attributes.City, c.attributes.RegionAbbr].filter(Boolean).join(', ');
+          const lng = c.location.x;
+          const lat = c.location.y;
+          const safeName = nombre.replace(/'/g, '');
           return `
             <div class="result-item" onclick="irAResultado(${lat}, ${lng}, '${safeName}')">
               <strong>${nombre}</strong>
-              <div class="sub">${sub}</div>
+              <div class="sub">${ciudad}</div>
             </div>
           `;
         }).join('');
@@ -186,7 +182,6 @@ function buscarLugar(texto) {
       // Respaldo: Nominatim
       const res2 = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(texto)}&limit=5&accept-language=es`);
       const data2 = await res2.json();
-
       if (data2.length > 0) {
         panel.innerHTML = data2.map(d => {
           const safe = d.display_name.replace(/'/g, '');
@@ -201,7 +196,7 @@ function buscarLugar(texto) {
         panel.innerHTML = `<div class="result-item">Sin resultados para "${texto}"</div>`;
       }
     } catch (e) {
-      panel.innerHTML = `<div class="result-item">Error de conexión al buscar. Intenta de nuevo.</div>`;
+      panel.innerHTML = `<div class="result-item">Error de red al buscar. Intenta de nuevo.</div>`;
     }
   }, 450);
 }
@@ -217,22 +212,16 @@ window.limpiarBusqueda = () => {
   document.getElementById('results-panel').style.display = 'none';
 };
 
-// ===== DIRECCIÓN DETALLADA: Photon reverse + Nominatim fallback =====
+// ===== DIRECCIÓN DETALLADA CON ARCGIS REVERSE + RESPALDO =====
 async function obtenerDireccionCompleta(lat, lng) {
   try {
-    const res = await fetch(`https://photon.komoot.io/reverse?lon=${lng}&lat=${lat}&lang=es`);
+    const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json&outFields=Match_addr,Address,City,RegionAbbr,CountryCode`);
     const data = await res.json();
-    const f = data.features && data.features[0];
-    if (f && f.properties) {
-      const p = f.properties;
-      const via = p.street || p.name || p.locality || p.district;
-      const ciudad = p.city || p.town || p.county || p.state;
-      if (via || ciudad) {
-        return {
-          titulo: via || 'Área residencial',
-          direccion: [p.district, ciudad, p.state, p.country].filter(Boolean).join(', ')
-        };
-      }
+    if (data.address) {
+      const a = data.address;
+      const titulo = a.Match_addr || a.LongLabel || a.ShortLabel || 'Ubicación actual';
+      const direccion = [a.City, a.RegionAbbr, a.CountryCode].filter(Boolean).join(', ');
+      return { titulo, direccion: direccion || titulo };
     }
   } catch {}
 
