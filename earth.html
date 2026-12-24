@@ -33,6 +33,7 @@
     box-shadow: 0 4px 12px rgba(0,0,0,0.4);
   }
   .earth-btn.active { background: #8ab4f8; color: #202124; border-color: #8ab4f8; }
+  .earth-btn.gps-on { background: #16a34a; color: #fff; border-color: #4ade80; }
 
   .capas-panel {
     position: absolute; top: 72px; left: 12px; right: 72px; z-index: 15;
@@ -54,7 +55,8 @@
     border-radius: 16px; padding: 14px 16px; color: #fff; display: none;
     box-shadow: 0 6px 20px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1);
   }
-  .location-card .title { font-size: 1rem; font-weight: 700; }
+  .location-card .close-loc { position: absolute; top: 8px; right: 12px; background: none; border: none; color: #9aa0a6; font-size: 1rem; }
+  .location-card .title { font-size: 1rem; font-weight: 700; padding-right: 24px; }
   .location-card .address { font-size: 0.82rem; color: #bdc1c6; margin-top: 4px; }
   .location-card .coords { font-size: 0.74rem; color: #8ab4f8; margin-top: 4px; }
   .location-card .extra { font-size: 0.74rem; color: #9aa0a6; margin-top: 4px; display: flex; justify-content: space-between; }
@@ -102,7 +104,7 @@
 
 <div class="floating-controls">
   <button class="earth-btn active" id="btn-3d" onclick="toggle3D()">3D</button>
-  <button class="earth-btn" onclick="irAMiUbicacion()">📍</button>
+  <button class="earth-btn" id="btn-gps" onclick="toggleGPS()">📍</button>
   <button class="earth-btn" onclick="toggleMapaBase()">🛰️</button>
   <button class="earth-btn" onclick="togglePanelCapas()">🚨</button>
 </div>
@@ -113,6 +115,7 @@
 </div>
 
 <div class="location-card" id="location-card">
+  <button class="close-loc" onclick="cerrarTarjetaUbicacion()">✕</button>
   <div class="title">📍 <span id="loc-title">Mi ubicación</span></div>
   <div class="address" id="loc-address">Obteniendo dirección...</div>
   <div class="coords" id="loc-coords"></div>
@@ -128,6 +131,7 @@
 <script>
 let mapa, modo3D = true, modoSatelite = true;
 let marcadorUsuario = null, watchId = null;
+let gpsActivo = false;
 let capasActivas = { lluvia: false, clima: false, luz: false, fuego: false };
 let featuresCrisis = [];
 
@@ -192,8 +196,90 @@ function initMap() {
       paint: { 'text-color': '#fff', 'text-halo-color': '#020617', 'text-halo-width': 1.5 }
     });
   });
+
+  // Si el usuario arrastra el mapa con el dedo, liberamos el GPS para que no lo jale
+  mapa.on('dragstart', () => {
+    if (gpsActivo) {
+      detenerGPS();
+    }
+  });
 }
 
+// ===== CONTROL GPS (ON / OFF) =====
+function activarGPS() {
+  if (!navigator.geolocation) return alert('Geolocalización no disponible');
+  gpsActivo = true;
+  const btn = document.getElementById('btn-gps');
+  btn.classList.add('gps-on');
+  btn.textContent = '🛑';
+
+  const card = document.getElementById('location-card');
+  card.style.display = 'block';
+  document.getElementById('loc-address').textContent = 'Buscando señal GPS...';
+
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+  watchId = navigator.geolocation.watchPosition(
+    async (pos) => {
+      if (!gpsActivo) return;
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      const alt = pos.coords.altitude, acc = pos.coords.accuracy;
+
+      if (!marcadorUsuario) {
+        const el = document.createElement('div');
+        el.style.cssText = 'width:18px;height:18px;background:#8ab4f8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(138,180,248,0.35),0 0 14px #8ab4f8;';
+        marcadorUsuario = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(mapa);
+      } else {
+        marcadorUsuario.setLngLat([lng, lat]);
+      }
+
+      mapa.flyTo({ center: [lng, lat], zoom: 17, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
+
+      document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
+      document.getElementById('loc-altitude').textContent = alt ? `Altitud: ${Math.round(alt)} m` : 'Altitud: —';
+      document.getElementById('loc-precision').textContent = `Precisión: ±${Math.round(acc)} m`;
+
+      const { titulo, direccion } = await obtenerDireccion(lat, lng);
+      document.getElementById('loc-title').textContent = titulo;
+      document.getElementById('loc-address').textContent = direccion;
+
+      try {
+        const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation`);
+        const wd = await w.json();
+        const cur = wd.current || {};
+        document.getElementById('loc-address').textContent = `${direccion} · 🌡️ ${cur.temperature_2m ?? '—'}°C · 💧 ${cur.precipitation ?? 0} mm`;
+      } catch {}
+    },
+    () => alert('Activa el permiso de ubicación en tu navegador.'),
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+  );
+}
+
+function detenerGPS() {
+  gpsActivo = false;
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+  const btn = document.getElementById('btn-gps');
+  btn.classList.remove('gps-on');
+  btn.textContent = '📍';
+}
+
+window.toggleGPS = () => {
+  if (gpsActivo) {
+    detenerGPS();
+    document.getElementById('location-card').style.display = 'none';
+  } else {
+    activarGPS();
+  }
+};
+
+window.cerrarTarjetaUbicacion = () => {
+  document.getElementById('location-card').style.display = 'none';
+};
+
+// ===== CAPAS =====
 function togglePanelCapas() {
   const p = document.getElementById('capas-panel');
   p.style.display = p.style.display === 'block' ? 'none' : 'block';
@@ -338,6 +424,7 @@ function actualizarCrisis() {
   mapa.getSource('crisis').setData({ type: 'FeatureCollection', features: featuresCrisis });
 }
 
+// ===== BUSCADOR =====
 let timeoutBusqueda = null;
 function buscarLugar(texto) {
   clearTimeout(timeoutBusqueda);
@@ -369,8 +456,11 @@ function buscarLugar(texto) {
 window.irAResultado = (lat, lng, nombre) => {
   document.getElementById('results-panel').style.display = 'none';
   document.getElementById('search-input').value = nombre;
+  // Si el GPS estaba activo, lo apagamos para que no regrese a tu ubicación
+  if (gpsActivo) detenerGPS();
   mapa.flyTo({ center: [lng, lat], zoom: 15, pitch: modo3D ? 60 : 0, bearing: modo3D ? -15 : 0, speed: 1.2 });
 };
+
 window.limpiarBusqueda = () => {
   document.getElementById('search-input').value = '';
   document.getElementById('results-panel').style.display = 'none';
@@ -378,65 +468,4 @@ window.limpiarBusqueda = () => {
 
 async function obtenerDireccion(lat, lng) {
   try {
-    const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json`);
-    const data = await res.json();
-    if (data.address) {
-      const a = data.address;
-      return { titulo: a.Match_addr || a.LongLabel || 'Ubicación', direccion: [a.City, a.RegionAbbr, a.CountryCode].filter(Boolean).join(', ') };
-    }
-  } catch {}
-  return { titulo: 'Ubicación actual', direccion: '' };
-}
-
-window.irAMiUbicacion = () => {
-  if (!navigator.geolocation) return alert('Sin geolocalización');
-  const card = document.getElementById('location-card');
-  card.style.display = 'block';
-  document.getElementById('loc-address').textContent = 'Obteniendo dirección...';
-  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-  watchId = navigator.geolocation.watchPosition(
-    async (pos) => {
-      const lat = pos.coords.latitude, lng = pos.coords.longitude;
-      const alt = pos.coords.altitude, acc = pos.coords.accuracy;
-      if (!marcadorUsuario) {
-        const el = document.createElement('div');
-        el.style.cssText = 'width:18px;height:18px;background:#8ab4f8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px rgba(138,180,248,0.35),0 0 14px #8ab4f8;';
-        marcadorUsuario = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(mapa);
-      } else marcadorUsuario.setLngLat([lng, lat]);
-      mapa.flyTo({ center: [lng, lat], zoom: 17, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
-      document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
-      document.getElementById('loc-altitude').textContent = alt ? `Altitud: ${Math.round(alt)} m` : 'Altitud: —';
-      document.getElementById('loc-precision').textContent = `Precisión: ±${Math.round(acc)} m`;
-      const { titulo, direccion } = await obtenerDireccion(lat, lng);
-      document.getElementById('loc-title').textContent = titulo;
-      document.getElementById('loc-address').textContent = direccion;
-      try {
-        const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation`);
-        const wd = await w.json();
-        const cur = wd.current || {};
-        document.getElementById('loc-address').textContent = `${direccion} · 🌡️ ${cur.temperature_2m ?? '—'}°C · 💧 ${cur.precipitation ?? 0} mm`;
-      } catch {}
-    },
-    () => alert('Activa la ubicación en tu navegador.'),
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
-  );
-};
-
-window.toggle3D = () => {
-  modo3D = !modo3D;
-  const btn = document.getElementById('btn-3d');
-  btn.classList.toggle('active', modo3D);
-  btn.textContent = modo3D ? '3D' : '2D';
-  mapa.easeTo({ pitch: modo3D ? 60 : 0, bearing: modo3D ? -15 : 0, duration: 800 });
-};
-window.toggleMapaBase = () => {
-  modoSatelite = !modoSatelite;
-  mapa.setLayoutProperty('sat', 'visibility', modoSatelite ? 'visible' : 'none');
-  mapa.setLayoutProperty('lab', 'visibility', modoSatelite ? 'visible' : 'none');
-  mapa.setLayoutProperty('streets', 'visibility', modoSatelite ? 'none' : 'visible');
-};
-
-initMap();
-</script>
-</body>
-</html>
+    const res = await 
