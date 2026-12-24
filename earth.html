@@ -182,9 +182,6 @@ function initMap() {
     antialias: true
   });
 
-  // Límite de zoom para evitar el cartel "Zoom Level Not Supported"
-  mapa.setMaxZoom(16.2);
-
   mapa.on('load', () => {
     mapa.addSource('crisis', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     mapa.addLayer({
@@ -234,7 +231,8 @@ function activarGPS() {
         marcadorUsuario.setLngLat([lng, lat]);
       }
 
-      mapa.flyTo({ center: [lng, lat], zoom: 16.2, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
+      // Zoom 15.8 (por debajo del límite de ESRI para evitar "Zoom Level Not Supported")
+      mapa.flyTo({ center: [lng, lat], zoom: 15.8, pitch: modo3D ? 65 : 0, bearing: modo3D ? -20 : 0, speed: 1.2 });
 
       document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
       document.getElementById('loc-altitude').textContent = alt ? `Altitud: ${Math.round(alt)} m` : 'Altitud: —';
@@ -468,4 +466,4 @@ async function obtenerDireccion(lat, lng) {
   try {
     const res = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&f=json`);
     const data = await res.json();
-    if (data.a
+    if (data.addres
