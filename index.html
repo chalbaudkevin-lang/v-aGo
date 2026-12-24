@@ -440,6 +440,87 @@ window.toggleMapaBase = () => {
 };
 
 initMap();
+// ===== NAVEGACIÓN =====
+const ORS_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWEzNjkyNTQ1MjJiM2Y1MDM4YjU4MjEzM2Q5IiwiaCI6Im11cm11cjY0In0=';
+let destinoNav = null, rutaNav = null, marcadorNav = null;
+
+const btnNav = document.createElement('button');
+btnNav.textContent = '🧭 Cómo llegar';
+btnNav.style.cssText = 'position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;padding:12px 18px;background:#0284c7;color:#fff;font-weight:700;border:none;border-radius:12px;display:none;';
+btnNav.onclick = iniciarNavegacion;
+document.body.appendChild(btnNav);
+
+mapa.on('click', (e) => {
+  destinoNav = { lat: e.latlng.lat, lng: e.latlng.lng };
+  if (marcadorNav) mapa.removeLayer(marcadorNav);
+  marcadorNav = L.circleMarker([destinoNav.lat, destinoNav.lng], {
+    radius: 8, color: '#fff', weight: 3, fillColor: '#dc2626', fillOpacity: 1
+  }).addTo(mapa);
+  btnNav.style.display = 'block';
+});
+
+function decodePolyline(str) {
+  let index = 0, lat = 0, lng = 0;
+  const coords = [];
+  while (index < str.length) {
+    let b, shift = 0, result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+    shift = 0; result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+    coords.push([lng / 1000, lat / 1000]);
+  }
+  return coords;
+}
+
+function iniciarNavegacion() {
+  if (!destinoNav) return;
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const origen = [pos.coords.latitude, pos.coords.longitude];
+    try {
+      const res = await fetch('https://api.heigit.org/v2/directions/driving-car', {
+        method: 'POST',
+        headers: { 'Authorization': ORS_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          coordinates: [[origen[1], origen[0]], [destinoNav.lng, destinoNav.lat]],
+          language: 'es',
+          instructions: true
+        })
+      });
+      const data = await res.json();
+      const r = data.routes && data.routes[0];
+      if (!r) return alert('No se pudo calcular la ruta.');
+      const coords = decodePolyline(r.geometry).map(c => [c[1], c[0]]);
+      if (rutaNav) mapa.removeLayer(rutaNav);
+      rutaNav = L.polyline(coords, { color: '#38bdf8', weight: 6 }).addTo(mapa);
+      mapa.fitBounds(rutaNav.getBounds(), { padding: [60, 60] });
+      btnNav.style.display = 'none';
+
+      const km = (r.summary.distance).toFixed(1);
+      const min = Math.round(r.summary.duration / 60);
+      const pasos = (r.segments?.[0]?.steps || []).map(s =>
+        `<li>${s.instruction} <span style="color:#94a3b8">(${Math.round(s.distance * 1000)} m)</span></li>`
+      ).join('');
+
+      let panel = document.getElementById('ruta-panel');
+      if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'ruta-panel';
+        panel.style.cssText = 'position:absolute;bottom:20px;left:12px;right:12px;z-index:9999;background:rgba(32,33,36,0.97);color:#fff;padding:14px 16px;border-radius:16px;max-height:55vh;overflow-y:auto;box-shadow:0 6px 20px rgba(0,0,0,0.55);';
+        document.body.appendChild(panel);
+      }
+      panel.innerHTML = `
+        <div style="font-size:1rem;font-weight:700;color:#8ab4f8">🧭 Ruta (${min} min · ${km} km)</div>
+        <ol style="margin-top:10px;font-size:0.8rem;color:#cbd5e1;line-height:1.5">${pasos}</ol>
+        <button onclick="document.getElementById('ruta-panel').style.display='none'" style="margin-top:10px;width:100%;padding:10px;background:#334155;border:none;color:#fff;font-weight:700;border-radius:10px">Cerrar</button>
+      `;
+      panel.style.display = 'block';
+    } catch (e) {
+      alert('Error al calcular la ruta. Revisa tu conexión.');
+    }
+  }, () => alert('Activa la ubicación para calcular la ruta.'));
+}
 </script>
 </body>
 </html>
