@@ -1,6 +1,4 @@
-// ===== INFORMACIÓN DE COMERCIOS / POI AL TOCAR =====
-// Detecta clic en iconos de Google HD y consulta Overpass por el lugar más cercano
-
+// ===== INFO DE COMERCIOS AL TOCAR EL MAPA =====
 function estaAbierto(horario) {
   if (!horario) return null;
   if (horario.includes('24/7')) return true;
@@ -29,14 +27,8 @@ function estaAbierto(horario) {
 }
 
 async function consultarPOI(lat, lng) {
-  const radio = 60; // metros
-  const q = `[out:json][timeout:15];
-    (
-      nwr["name"](around:${radio},${lat},${lng});
-      nwr["amenity"](around:${radio},${lat},${lng});
-      nwr["shop"](around:${radio},${lat},${lng});
-    );
-    out center tags 10;`;
+  const radio = 40;
+  const q = `[out:json][timeout:15];(node(around:${radio},${lat},${lng});way(around:${radio},${lat},${lng}););out center tags 5;`;
   try {
     const res = await fetch('https://overpass-api.de/api/interpreter', {
       method: 'POST',
@@ -45,21 +37,27 @@ async function consultarPOI(lat, lng) {
     const data = await res.json();
     if (!data.elements || !data.elements.length) return null;
 
-    // Elegir el más cercano
     let mejor = null, mejorDist = Infinity;
     data.elements.forEach(el => {
+      const t = el.tags || {};
+      if (!t.name && !t.shop && !t.amenity) return;
       const elLat = el.lat || (el.center && el.center.lat);
       const elLng = el.lon || (el.center && el.center.lon);
       if (!elLat || !elLng) return;
       const d = Math.hypot(elLat - lat, elLng - lng);
-      if (d < mejorDist) { mejorDist = d; mejor = el; }
+      if (d < mejorDist) { mejorDist = d; mejor = { ...el, _lat: elLat, _lng: elLng }; }
     });
     return mejor;
-  } catch { return null; }
+  } catch (e) { console.warn('POI falló:', e); return null; }
 }
 
-function mostrarInfoPOI(el, lat, lng) {
-  const t = el.tags || {};
+async function mostrarInfoPOI(lat, lng) {
+  const poi = await consultarPOI(lat, lng);
+  if (!poi) {
+    alert('No se encontró un comercio registrado exactamente en este punto. Prueba tocar justo sobre el icono.');
+    return;
+  }
+  const t = poi.tags || {};
   const nombre = t.name || 'Lugar sin nombre';
   const tipo = t.shop || t.amenity || t.tourism || t.healthcare || t.office || 'Lugar';
   const direccion = [t['addr:street'], t['addr:housenumber'], t['addr:suburb'], t['addr:city']].filter(Boolean).join(', ') || 'Sin dirección registrada';
@@ -67,7 +65,6 @@ function mostrarInfoPOI(el, lat, lng) {
   const telefono = t.phone || t['contact:phone'] || '';
   const web = t.website || t['contact:website'] || '';
   const abierto = estaAbierto(horario);
-
   const estado = abierto === true ? '🟢 ABIERTO ahora' : abierto === false ? '🔴 CERRADO ahora' : '⚪ Horario desconocido';
 
   let panel = document.getElementById('poi-panel');
@@ -94,10 +91,9 @@ function mostrarInfoPOI(el, lat, lng) {
   panel.style.display = 'block';
 }
 
-// Al tocar el mapa, además de mostrar la tarjeta normal, consultar POI
-const _originalClick = mapa.on('click', async (e) => {
-  // Solo si no es un marcador existente
-  const lat = e.latlng.lat, lng = e.latlng.lng;
-  const poi = await consultarPOI(lat, lng);
-  if (poi) mostrarInfoPOI(poi, lat, lng);
-});
+// Escuchar clic en el mapa para consultar el POI más cercano
+if (typeof mapa !== 'undefined') {
+  mapa.on('click', (e) => {
+    mostrarInfoPOI(e.latlng.lat, e.latlng.lng);
+  });
+}
