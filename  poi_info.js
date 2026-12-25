@@ -1,4 +1,4 @@
-// ===== INFO DE NEGOCIOS AL TOCAR (con servidores alternativos) =====
+// ===== INFO DE NEGOCIOS AL TOCAR (con proxy CORS) =====
 function estaAbierto(horario) {
   if (!horario) return null;
   if (horario.includes('24/7')) return true;
@@ -26,7 +26,7 @@ function estaAbierto(horario) {
 }
 
 async function consultarPOI(lat, lng) {
-  const q = `[out:json][timeout:15];(node["name"](around:50,${lat},${lng});node["amenity"](around:50,${lat},${lng});node["shop"](around:50,${lat},${lng});way["name"](around:50,${lat},${lng}););out center tags 10;`;
+  const q = `[out:json][timeout:15];(node["name"](around:80,${lat},${lng});node["amenity"](around:80,${lat},${lng});node["shop"](around:80,${lat},${lng});way["name"](around:80,${lat},${lng}););out center tags 10;`;
   const servidores = [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
@@ -34,7 +34,8 @@ async function consultarPOI(lat, lng) {
   ];
   for (const url of servidores) {
     try {
-      const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q) });
+      const proxied = 'https://corsproxy.io/?' + encodeURIComponent(url);
+      const res = await fetch(proxied, { method: 'POST', body: 'data=' + encodeURIComponent(q) });
       const data = await res.json();
       if (data.elements && data.elements.length) {
         let mejor = null, dist = Infinity;
@@ -49,7 +50,7 @@ async function consultarPOI(lat, lng) {
         });
         if (mejor) return mejor;
       }
-    } catch (e) { console.warn('Servidor Overpass falló:', url); }
+    } catch (e) { console.warn('Overpass proxy falló:', url); }
   }
   return null;
 }
@@ -67,7 +68,7 @@ async function mostrarLugar(lat, lng) {
 
   const poi = await consultarPOI(lat, lng);
   if (!poi) {
-    panel.innerHTML = `<div style="font-size:0.85rem;color:#f59e0b">No hay comercios registrados en 50 metros alrededor. Intenta tocar justo sobre el icono del comercio.</div>`;
+    panel.innerHTML = `<div style="font-size:0.85rem;color:#f59e0b">No hay comercios registrados en 80 metros alrededor. Intenta tocar justo sobre el icono del comercio.</div>`;
     return;
   }
   const t = poi.tags || {};
