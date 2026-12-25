@@ -1,5 +1,6 @@
-// ===== NAVEGACIÓN AVANZADA CON PROXY CORS =====
+// ===== NAVEGACIÓN AVANZADA CON PROXY CLOUDFLARE =====
 const ORS_KEY_RUTA = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImI3YTFhOWEzNjkyNTQ1MjJiM2Y1MDM4YjU4MjEzM2Q5IiwiaCI6Im11cm11cjY0In0=';
+const WORKER_BASE = 'https://vago-proxy-git.chalbaudkevin.workers.dev/?url=';
 
 function decodePolylineRuta(str) {
   let index = 0, lat = 0, lng = 0;
@@ -17,11 +18,10 @@ function decodePolylineRuta(str) {
 }
 
 window.calcularRuta = async function(origen, destino) {
-  // 1. HeiGIT/ORS por proxy CORS (evita bloqueo de operadora)
+  // 1. HeiGIT/ORS por Worker
   try {
     const urlOriginal = 'https://api.heigit.org/v2/directions/driving-car';
-    const proxied = 'https://corsproxy.io/?' + encodeURIComponent(urlOriginal);
-    const res = await fetch(proxied, {
+    const res = await fetch(WORKER_BASE + encodeURIComponent(urlOriginal), {
       method: 'POST',
       headers: {
         'Authorization': ORS_KEY_RUTA,
@@ -48,18 +48,17 @@ window.calcularRuta = async function(origen, destino) {
         legs: [{ steps: pasos }]
       };
     }
-  } catch (e) { console.warn('HeiGIT proxy falló:', e); }
+  } catch (e) { console.warn('HeiGIT Worker falló:', e); }
 
-  // 2. OSRM por proxy CORS
+  // 2. Respaldo OSRM por Worker
   try {
     const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
     const urlOriginal = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`;
-    const proxied = 'https://corsproxy.io/?' + encodeURIComponent(urlOriginal);
-    const res = await fetch(proxied);
+    const res = await fetch(WORKER_BASE + encodeURIComponent(urlOriginal));
     const data = await res.json();
     if (data.routes && data.routes[0]) return data.routes[0];
-  } catch (e) { console.warn('OSRM proxy falló:', e); }
+  } catch (e) { console.warn('OSRM Worker falló:', e); }
 
-  // 3. Último recurso: línea recta
+  // 3. Último recurso
   if (typeof rutaRecta === 'function') return rutaRecta(origen, destino);
 };
