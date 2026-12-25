@@ -1,4 +1,6 @@
-// ===== INFO DE NEGOCIOS AL TOCAR (con proxy CORS) =====
+// ===== INFO DE COMERCIOS AL TOCAR (por Worker) =====
+const WORKER_POI = 'https://vago-proxy-git.chalbaudkevin.workers.dev/?url=';
+
 function estaAbierto(horario) {
   if (!horario) return null;
   if (horario.includes('24/7')) return true;
@@ -27,31 +29,27 @@ function estaAbierto(horario) {
 
 async function consultarPOI(lat, lng) {
   const q = `[out:json][timeout:15];(node["name"](around:80,${lat},${lng});node["amenity"](around:80,${lat},${lng});node["shop"](around:80,${lat},${lng});way["name"](around:80,${lat},${lng}););out center tags 10;`;
-  const servidores = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
-  ];
-  for (const url of servidores) {
-    try {
-      const proxied = 'https://corsproxy.io/?' + encodeURIComponent(url);
-      const res = await fetch(proxied, { method: 'POST', body: 'data=' + encodeURIComponent(q) });
-      const data = await res.json();
-      if (data.elements && data.elements.length) {
-        let mejor = null, dist = Infinity;
-        data.elements.forEach(el => {
-          const t = el.tags || {};
-          if (!t.name && !t.shop && !t.amenity) return;
-          const elLat = el.lat || (el.center && el.center.lat);
-          const elLng = el.lon || (el.center && el.center.lon);
-          if (!elLat || !elLng) return;
-          const d = Math.hypot(elLat - lat, elLng - lng);
-          if (d < dist) { dist = d; mejor = el; }
-        });
-        if (mejor) return mejor;
-      }
-    } catch (e) { console.warn('Overpass proxy falló:', url); }
-  }
+  try {
+    const urlOverpass = 'https://overpass-api.de/api/interpreter';
+    const res = await fetch(WORKER_POI + encodeURIComponent(urlOverpass), {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(q)
+    });
+    const data = await res.json();
+    if (data.elements && data.elements.length) {
+      let mejor = null, dist = Infinity;
+      data.elements.forEach(el => {
+        const t = el.tags || {};
+        if (!t.name && !t.shop && !t.amenity) return;
+        const elLat = el.lat || (el.center && el.center.lat);
+        const elLng = el.lon || (el.center && el.center.lon);
+        if (!elLat || !elLng) return;
+        const d = Math.hypot(elLat - lat, elLng - lng);
+        if (d < dist) { dist = d; mejor = el; }
+      });
+      if (mejor) return mejor;
+    }
+  } catch (e) { console.warn('Overpass Worker falló:', e); }
   return null;
 }
 
@@ -68,7 +66,7 @@ async function mostrarLugar(lat, lng) {
 
   const poi = await consultarPOI(lat, lng);
   if (!poi) {
-    panel.innerHTML = `<div style="font-size:0.85rem;color:#f59e0b">No hay comercios registrados en 80 metros alrededor. Intenta tocar justo sobre el icono del comercio.</div>`;
+    panel.innerHTML = `<div style="font-size:0.85rem;color:#f59e0b">No hay comercios registrados en 80 metros alrededor.</div>`;
     return;
   }
   const t = poi.tags || {};
