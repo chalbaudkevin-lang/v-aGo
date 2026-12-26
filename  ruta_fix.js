@@ -1,13 +1,17 @@
 // ===== INTERCEPTOR DEL BOTÓN CÓMO LLEGAR =====
 window.addEventListener('load', () => {
   setTimeout(() => {
-    const WORKER = 'https://vago-proxy-git.chalbaudkevin.workers.dev/?url=';
+    const WORKER = 'https://vago-proxy-git.chalbaudkevin.workers.dev/';
 
     async function calcularRutaReal(origen, destino) {
       try {
         const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
         const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`;
-        const res = await fetch(WORKER + encodeURIComponent(urlOSRM));
+        const res = await fetch(WORKER, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: urlOSRM })
+        });
         const data = await res.json();
         if (data.routes && data.routes[0]) {
           return data.routes[0];
@@ -24,7 +28,6 @@ window.addEventListener('load', () => {
         const ruta = await calcularRutaReal(origen, destinoActual);
         if (!ruta) return alert('No se pudo calcular la ruta.');
 
-        // Ocultar panel de ubicación
         document.getElementById('location-card').style.display = 'none';
 
         const panel = document.getElementById('route-panel');
@@ -37,7 +40,6 @@ window.addEventListener('load', () => {
         document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoActual.nombre}`;
         document.getElementById('route-stats').innerHTML = `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>${trafico}</span>`;
 
-        // Instrucciones reales de OSRM
         const pasos = [];
         (ruta.legs?.[0]?.steps || []).forEach(s => {
           const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
@@ -45,7 +47,6 @@ window.addEventListener('load', () => {
         });
         document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('') || '<li>Ruta calculada</li>';
 
-        // Dibujar ruta real siguiendo calles
         if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
         const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
         window.rutaLayer = L.polyline(coords, { color: '#00d4ff', weight: 6 }).addTo(mapa);
@@ -57,7 +58,6 @@ window.addEventListener('load', () => {
       }, () => alert('Activa la ubicación.'));
     }
 
-    // Interceptar el botón "🧭 Cómo llegar a este punto"
     const btn = document.querySelector('button.how-to-btn');
     if (btn) {
       btn.removeAttribute('onclick');
