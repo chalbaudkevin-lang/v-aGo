@@ -1,6 +1,4 @@
-// ===== FIX DE RUTA SIN TOCAR index.html =====
-// Reemplaza la función interna calcularRuta y mostrarRuta usando el Worker
-
+// ===== FIX DE RUTA Y ZOOM =====
 window.addEventListener('load', () => {
   setTimeout(() => {
     const WORKER = 'https://vago-proxy-git.chalbaudkevin.workers.dev/?url=';
@@ -20,7 +18,6 @@ window.addEventListener('load', () => {
       return coords;
     }
 
-    // Sobrescribe la función global de ruta
     window.calcularRuta = async function(origen, destino) {
       try {
         const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
@@ -46,14 +43,44 @@ window.addEventListener('load', () => {
       if (typeof rutaRecta === 'function') return rutaRecta(origen, destino);
     };
 
-    // Sobrescribe activarRutaHaciaMi para usar window.calcularRuta
+    // Sobrescribe mostrarRuta para controlar el zoom
+    const mostrarRutaOriginal = window.mostrarRuta;
+    window.mostrarRuta = function(ruta, destinoNombre) {
+      const panel = document.getElementById('route-panel');
+      panel.style.display = 'block';
+
+      const km = (ruta.distance / 1000).toFixed(1);
+      const hora = new Date().getHours();
+      const esPico = (hora >= 7 && hora <= 9) || (hora >= 17 && hora <= 19);
+      const tiempo = Math.round((ruta.duration / 60) * (esPico ? 1.35 : 1.1));
+      const trafico = esPico ? '🔴 Tráfico pesado' : '🟢 Tráfico fluido';
+
+      document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoNombre}`;
+      document.getElementById('route-stats').innerHTML = `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>${trafico}</span>`;
+
+      const pasos = [];
+      (ruta.legs || []).forEach(leg => (leg.steps || []).forEach(s => {
+        const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
+        pasos.push(`${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b> (${dist})`);
+      }));
+      document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('');
+
+      if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
+      const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
+      window.rutaLayer = L.polyline(coords, { color: '#00d4ff', weight: 6 }).addTo(mapa);
+
+      // Zoom controlado: máximo 17, padding de 40
+      const bounds = window.rutaLayer.getBounds();
+      mapa.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
+    };
+
     window.activarRutaHaciaMi = () => {
       if (!destinoActual) return alert('Toca primero un destino en el mapa.');
       navigator.geolocation.getCurrentPosition(async (pos) => {
         document.getElementById('location-card').style.display = 'none';
         const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         const ruta = await window.calcularRuta(origen, destinoActual);
-        mostrarRuta(ruta, destinoActual.nombre);
+        window.mostrarRuta(ruta, destinoActual.nombre);
       }, () => alert('Activa la ubicación.'));
     };
   }, 800);
