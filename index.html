@@ -315,19 +315,35 @@ function mostrarRuta(ruta, destinoNombre) {
 
 window.activarRutaHaciaMi = async () => {
   if (!destinoActual) return alert('Toca primero un destino en el mapa.');
+
   navigator.geolocation.getCurrentPosition(async (pos) => {
     const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
     try {
       const coords = `${origen.lng},${origen.lat};${destinoActual.lng},${destinoActual.lat}`;
-      const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`;
-      const res = await fetch('https://vago-proxy-git.chalbaudkevin.workers.dev/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: urlOSRM })
-      });
+      const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full`;
+      const res = await fetch('https://vago-proxy-git.chalbaudkevin.workers.dev/?url=' + encodeURIComponent(urlOSRM));
       const data = await res.json();
+
       if (!data.routes || !data.routes[0]) return alert('No se pudo calcular la ruta.');
       const r = data.routes[0];
+
+      // Decodificar polyline (OSRM devuelve geometría como texto con ?overview=full)
+      function decodePolyline(str) {
+        let index = 0, lat = 0, lng = 0;
+        const puntos = [];
+        while (index < str.length) {
+          let b, shift = 0, result = 0;
+          do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+          lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+          shift = 0; result = 0;
+          do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+          lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+          puntos.push([lat / 1e5, lng / 1e5]);
+        }
+        return puntos;
+      }
+
+      const puntos = decodePolyline(r.geometry);
 
       document.getElementById('location-card').style.display = 'none';
       document.getElementById('route-panel').style.display = 'block';
@@ -337,19 +353,17 @@ window.activarRutaHaciaMi = async () => {
       document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoActual.nombre}`;
       document.getElementById('route-stats').innerHTML = `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>🟢 Tráfico fluido</span>`;
 
-      const pasos = [];
-      (r.legs?.[0]?.steps || []).forEach(s => {
-        const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
-        pasos.push(`${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b> (${dist})`);
-      });
-      document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('');
+      document.getElementById('route-steps').innerHTML = `
+        <li>Ruta calculada por calles reales</li>
+        <li>Distancia total: <b>${km} km</b></li>
+        <li>Tiempo estimado: <b>${tiempo} min</b></li>
+      `;
 
       if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
-      const coordsRuta = r.geometry.coordinates.map(c => [c[1], c[0]]);
-      window.rutaLayer = L.polyline(coordsRuta, { color: '#00d4ff', weight: 6 }).addTo(mapa);
+      window.rutaLayer = L.polyline(puntos, { color: '#00d4ff', weight: 6 }).addTo(mapa);
 
       try {
-        const bounds = L.latLngBounds(coordsRuta);
+        const bounds = L.latLngBounds(puntos);
         mapa.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
       } catch (e) { console.warn('fitBounds falló:', e); }
     } catch (e) {
