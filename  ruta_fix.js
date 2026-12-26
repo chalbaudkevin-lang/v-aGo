@@ -1,4 +1,4 @@
-// ===== FIX DE RUTA Y ZOOM CORREGIDO =====
+// ===== FIX DE RUTA Y ZOOM =====
 window.addEventListener('load', () => {
   setTimeout(() => {
     const WORKER = 'https://vago-proxy-git.chalbaudkevin.workers.dev/?url=';
@@ -65,19 +65,9 @@ window.addEventListener('load', () => {
 
       if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
 
-      // Asegurar coordenadas válidas antes de dibujar
-      let coords = [];
-      if (ruta.geometry && ruta.geometry.coordinates) {
-        coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
-      }
-      if (coords.length < 2) {
-        alert('No se pudo calcular la ruta por calles. Se muestra línea recta.');
-        return;
-      }
-
+      const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
       window.rutaLayer = L.polyline(coords, { color: '#00d4ff', weight: 6 }).addTo(mapa);
 
-      // Zoom controlado con maxZoom 16 para no alejarse
       try {
         const bounds = L.latLngBounds(coords);
         mapa.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
