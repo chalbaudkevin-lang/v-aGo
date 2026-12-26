@@ -13,15 +13,15 @@ window.addEventListener('load', () => {
           body: JSON.stringify({ url: urlOSRM })
         });
         const data = await res.json();
-        if (data.routes && data.routes[0]) {
-          return data.routes[0];
-        }
+        if (data.routes && data.routes[0]) return data.routes[0];
       } catch (e) { console.warn('Ruta falló:', e); }
       return null;
     }
 
     async function ejecutarRuta() {
-      if (!destinoActual) return alert('Toca primero un destino en el mapa.');
+      if (typeof destinoActual === 'undefined' || !destinoActual) {
+        return alert('Toca primero un destino en el mapa.');
+      }
 
       navigator.geolocation.getCurrentPosition(async (pos) => {
         const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -58,14 +58,14 @@ window.addEventListener('load', () => {
       }, () => alert('Activa la ubicación.'));
     }
 
+    // Interceptar el botón "🧭 Cómo llegar a este punto"
     const btn = document.querySelector('button.how-to-btn');
     if (btn) {
-      btn.removeAttribute('onclick');
-      btn.onclick = (e) => {
+      btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         ejecutarRuta();
-      };
+      });
     }
   }, 1000);
 });
