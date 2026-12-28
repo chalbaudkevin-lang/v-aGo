@@ -3,78 +3,258 @@
   "features": [
     {
       "type": "Feature",
-      "properties": { "id": "cana_azucar", "nombre": "Caña de Azúcar y Urb. Arsenal", "circuito": "circuito_cana_azucar", "subestacion": "S/E El Limón" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.648,10.278],[-67.630,10.282],[-67.630,10.248],[-67.640,10.244],[-67.652,10.252],[-67.648,10.278]]] }
+      "properties": {
+        "id": "circuito_cana_azucar",
+        "nombre": "Caña de Azúcar, Urb. Arsenal y José Félix Ribas",
+        "subestacion": "S/E El Limón",
+        "color": "#e06666",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.648, 10.289], [-67.624, 10.292], [-67.621, 10.273], [-67.645, 10.276], [-67.648, 10.289]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "av_universidad", "nombre": "El Limón, Mata Seca y Av. Universidad", "circuito": "circuito_av_universidad", "subestacion": "S/E El Limón" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.630,10.320],[-67.610,10.325],[-67.600,10.310],[-67.605,10.295],[-67.615,10.288],[-67.630,10.282],[-67.630,10.320]]] }
+      "properties": {
+        "id": "circuito_av_universidad",
+        "nombre": "El Limón, Mata Seca y Av. Universidad",
+        "subestacion": "S/E El Limón",
+        "color": "#76d7ea",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.642, 10.315], [-67.625, 10.312], [-67.610, 10.288], [-67.624, 10.292], [-67.642, 10.315]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "el_paseo", "nombre": "El Paseo, Av. Caracas y Antonio Ricaurte", "circuito": "circuito_el_paseo", "subestacion": "S/E El Limón" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.630,10.282],[-67.615,10.288],[-67.605,10.280],[-67.608,10.262],[-67.618,10.256],[-67.630,10.248],[-67.630,10.282]]] }
+      "properties": {
+        "id": "circuito_el_paseo",
+        "nombre": "El Paseo, Av. Caracas y Antonio Ricaurte",
+        "subestacion": "S/E El Limón",
+        "color": "#f6b26b",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.624, 10.292], [-67.610, 10.288], [-67.606, 10.268], [-67.621, 10.273], [-67.624, 10.292]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "el_castano", "nombre": "El Castaño, Palmarito y Ojo de Agua", "circuito": "circuito_el_castano", "subestacion": "S/E Las Delicias" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.605,10.370],[-67.590,10.375],[-67.580,10.360],[-67.578,10.340],[-67.590,10.330],[-67.605,10.335],[-67.605,10.370]]] }
+      "properties": {
+        "id": "circuito_el_castano",
+        "nombre": "El Castaño, Palmarito y Ojo de Agua",
+        "subestacion": "S/E Las Delicias",
+        "color": "#6d9eeb",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.595, 10.328], [-67.572, 10.325], [-67.575, 10.298], [-67.592, 10.300], [-67.595, 10.328]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "la_floresta", "nombre": "La Floresta, La Soledad, El Bosque y Cantarrana", "circuito": "circuito_la_floresta", "subestacion": "S/E Las Delicias" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.615,10.350],[-67.600,10.355],[-67.592,10.345],[-67.595,10.325],[-67.608,10.320],[-67.618,10.330],[-67.615,10.350]]] }
+      "properties": {
+        "id": "circuito_la_floresta",
+        "nombre": "La Floresta, La Soledad, El Bosque y Cantarrana",
+        "subestacion": "S/E Las Delicias",
+        "color": "#b6d7a8",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.598, 10.300], [-67.575, 10.298], [-67.576, 10.276], [-67.598, 10.278], [-67.598, 10.300]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "base_aragua", "nombre": "Base Aragua, Andrés Bello y Calicanto", "circuito": "circuito_base_aragua", "subestacion": "S/E Las Delicias" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.600,10.310],[-67.588,10.315],[-67.580,10.305],[-67.585,10.290],[-67.595,10.285],[-67.608,10.295],[-67.600,10.310]]] }
+      "properties": {
+        "id": "circuito_la_pedrera",
+        "nombre": "La Pedrera, Las Delicias y La Cooperativa",
+        "subestacion": "S/E Las Delicias",
+        "color": "#45b39d",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.575, 10.282], [-67.552, 10.280], [-67.555, 10.260], [-67.576, 10.262], [-67.575, 10.282]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "la_pedrera", "nombre": "La Pedrera, Las Delicias y La Cooperativa", "circuito": "circuito_la_pedrera", "subestacion": "S/E Las Delicias" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.585,10.335],[-67.572,10.340],[-67.565,10.325],[-67.570,10.310],[-67.580,10.305],[-67.588,10.315],[-67.585,10.335]]] }
+      "properties": {
+        "id": "circuito_base_aragua",
+        "nombre": "Base Aragua, Andrés Bello y Calicanto",
+        "subestacion": "S/E Centro",
+        "color": "#e066ff",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.606, 10.278], [-67.584, 10.276], [-67.585, 10.260], [-67.606, 10.262], [-67.606, 10.278]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "casco_central", "nombre": "Casco Central, Av. Bolívar y Boyacá", "circuito": "circuito_casco_central", "subestacion": "S/E Centro" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.600,10.285],[-67.588,10.290],[-67.580,10.280],[-67.585,10.268],[-67.595,10.265],[-67.605,10.272],[-67.600,10.285]]] }
+      "properties": {
+        "id": "circuito_casco_central",
+        "nombre": "Casco Central, Boyacá y Plaza Bolívar",
+        "subestacion": "S/E Centro",
+        "color": "#ffd966",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.606, 10.262], [-67.585, 10.260], [-67.586, 10.244], [-67.608, 10.246], [-67.606, 10.262]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "23_enero", "nombre": "23 de Enero, La Romana y Santa Rosa", "circuito": "circuito_23_enero", "subestacion": "S/E Centro" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.625,10.262],[-67.615,10.265],[-67.608,10.258],[-67.610,10.245],[-67.620,10.242],[-67.628,10.250],[-67.625,10.262]]] }
+      "properties": {
+        "id": "circuito_23_enero",
+        "nombre": "23 de Enero, La Romana y Santa Rosa",
+        "subestacion": "S/E Centro",
+        "color": "#ea9999",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.621, 10.268], [-67.606, 10.262], [-67.608, 10.238], [-67.624, 10.242], [-67.621, 10.268]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "independencia", "nombre": "Independencia, San Agustín e Hipódromo", "circuito": "circuito_independencia", "subestacion": "S/E Centro" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.600,10.265],[-67.590,10.268],[-67.582,10.258],[-67.585,10.245],[-67.595,10.242],[-67.605,10.252],[-67.600,10.265]]] }
+      "properties": {
+        "id": "circuito_san_jacinto",
+        "nombre": "San Jacinto, Parque Aragua y La Barraca",
+        "subestacion": "S/E San Jacinto",
+        "color": "#f9cb9c",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.585, 10.260], [-67.558, 10.258], [-67.560, 10.242], [-67.586, 10.244], [-67.585, 10.260]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "san_jacinto", "nombre": "San Jacinto, Parque Aragua y La Barraca", "circuito": "circuito_san_jacinto", "subestacion": "S/E San Jacinto" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.590,10.280],[-67.578,10.285],[-67.570,10.275],[-67.575,10.262],[-67.585,10.260],[-67.595,10.268],[-67.590,10.280]]] }
+      "properties": {
+        "id": "circuito_pinonal",
+        "nombre": "Piñonal y Los Samanes",
+        "subestacion": "S/E San Jacinto",
+        "color": "#c9daf8",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.586, 10.244], [-67.558, 10.242], [-67.560, 10.220], [-67.582, 10.222], [-67.586, 10.244]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "pinonal", "nombre": "Piñonal, Los Samanes y Av. Aragua", "circuito": "circuito_pinonal", "subestacion": "S/E San Jacinto" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.605,10.242],[-67.595,10.245],[-67.585,10.238],[-67.588,10.225],[-67.600,10.222],[-67.608,10.230],[-67.605,10.242]]] }
+      "properties": {
+        "id": "circuito_guasimal",
+        "nombre": "Guasimal, El Tierral y La Morita I",
+        "subestacion": "S/E San Jacinto",
+        "color": "#8e7cc3",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.558, 10.258], [-67.528, 10.256], [-67.530, 10.236], [-67.560, 10.238], [-67.558, 10.258]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "guasimal", "nombre": "Guasimal, El Tierral y La Morita I", "circuito": "circuito_guasimal", "subestacion": "S/E San Jacinto" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.580,10.225],[-67.568,10.230],[-67.560,10.220],[-67.565,10.208],[-67.575,10.205],[-67.582,10.215],[-67.580,10.225]]] }
+      "properties": {
+        "id": "circuito_san_ignacio",
+        "nombre": "San Ignacio, Campo Alegre y La Coromoto",
+        "subestacion": "S/E San Ignacio",
+        "color": "#d5a6bd",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.648, 10.273], [-67.621, 10.270], [-67.624, 10.246], [-67.650, 10.250], [-67.648, 10.273]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "san_ignacio", "nombre": "San Ignacio, Campo Alegre y La Coromoto", "circuito": "circuito_san_ignacio", "subestacion": "S/E San Ignacio" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.630,10.258],[-67.620,10.260],[-67.612,10.255],[-67.610,10.245],[-67.620,10.240],[-67.630,10.248],[-67.630,10.258]]] }
+      "properties": {
+        "id": "circuito_independencia",
+        "nombre": "Independencia, San Agustín e Hipódromo",
+        "subestacion": "S/E San Ignacio",
+        "color": "#a2c4c9",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.608, 10.246], [-67.586, 10.244], [-67.582, 10.224], [-67.606, 10.226], [-67.608, 10.246]
+        ]]
+      }
     },
     {
       "type": "Feature",
-      "properties": { "id": "san_vicente", "nombre": "San Vicente, Zona Industrial y Santa Rita", "circuito": "circuito_san_vicente", "subestacion": "S/E San Vicente" },
-      "geometry": { "type": "Polygon", "coordinates": [[[-67.635,10.245],[-67.625,10.248],[-67.618,10.240],[-67.620,10.228],[-67.630,10.225],[-67.638,10.235],[-67.635,10.245]]] }
+      "properties": {
+        "id": "circuito_san_vicente",
+        "nombre": "San Vicente y Zona Industrial San Vicente",
+        "subestacion": "S/E San Vicente",
+        "color": "#45818e",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.638, 10.244], [-67.608, 10.238], [-67.612, 10.205], [-67.642, 10.212], [-67.638, 10.244]
+        ]]
+      }
     }
   ]
 }
