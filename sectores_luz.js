@@ -1,8 +1,8 @@
-// ===== SISTEMA DE POLÍGONOS POR CIRCUITO ELÉCTRICO =====
+// ===== SISTEMA DE LUZ POR CIRCUITO (PUNTOS + FIREBASE) =====
 window.addEventListener('load', () => {
   setTimeout(() => {
-    if (typeof mapa === 'undefined' || typeof dbLuz === 'undefined' || typeof turf === 'undefined') {
-      console.warn('Falta mapa, dbLuz o turf. Revisa index.html');
+    if (typeof mapa === 'undefined' || typeof dbLuz === 'undefined') {
+      console.warn('Falta mapa o dbLuz');
       return;
     }
 
@@ -12,17 +12,17 @@ window.addEventListener('load', () => {
     const COOLDOWN_LUZ = 60 * 60 * 1000;
 
     const capaSectores = L.layerGroup().addTo(mapa);
-    let sectoresGeo = null;
+    let sectores = [];
     let conteoPorCircuito = {};
 
-    fetch('sectores.geojson')
+    fetch('sectores.json')
       .then(r => r.json())
-      .then(geo => {
-        sectoresGeo = geo;
+      .then(data => {
+        sectores = data;
         dibujarSectores();
         escucharReportes();
       })
-      .catch(err => console.error('No se pudo cargar sectores.geojson:', err));
+      .catch(err => console.error('No se pudo cargar sectores.json:', err));
 
     function escucharReportes() {
       const hace2h = Date.now() - VENTANA_MS;
@@ -42,37 +42,36 @@ window.addEventListener('load', () => {
     }
 
     function dibujarSectores() {
-      if (!sectoresGeo) return;
       capaSectores.clearLayers();
 
-      sectoresGeo.features.forEach(feat => {
-        const circuito = feat.properties.circuito;
-        const netos = conteoPorCircuito[circuito] || 0;
+      sectores.forEach(s => {
+        const netos = conteoPorCircuito[s.circuito] || 0;
+        if (netos === 0) return;
 
-        let style;
-        if (netos === 0) {
-          style = { opacity: 0, fillOpacity: 0, color: 'transparent', fillColor: 'transparent' };
-        } else if (netos >= UMBRAL_APAGON) {
-          style = { color: '#ff0000', fillColor: '#ff0000', fillOpacity: 0.40, weight: 2 };
-        } else {
-          style = { color: '#ffaa00', fillColor: '#ffaa00', fillOpacity: 0.25, weight: 2 };
-        }
+        const esRojo = netos >= UMBRAL_APAGON;
+        const color = esRojo ? '#ff0000' : '#ffaa00';
+        const radius = esRojo ? 250 : 200;
+        const fillOpacity = esRojo ? 0.35 : 0.25;
 
-        const layer = L.geoJSON(feat, {
-          style: style,
-          interactive: netos > 0, // solo clickeable si hay reportes
-          onEachFeature: (feature, layer) => {
-            layer.bindPopup(`
-              <div style="font-family:system-ui;font-size:13px">
-                <b>${feature.properties.nombre}</b><br>
-                Circuito: ${feature.properties.circuito}<br>
-                Estado: <b>${netos} / ${UMBRAL_APAGON} reportes</b><br>
-                <button onclick="window.reportarLuzRestablecida('${circuito}','${feature.properties.nombre}')" style="margin-top:6px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700">💡 Ya llegó la luz aquí</button>
-              </div>
-            `);
-            layer.on('click', () => layer.openPopup());
-          }
-        }).addTo(capaSectores);
+        const circle = L.circle([s.lat, s.lng], {
+          radius: radius,
+          color: color,
+          fillColor: color,
+          fillOpacity: fillOpacity,
+          weight: 2,
+          interactive: true
+        });
+
+        circle.bindPopup(`
+          <div style="font-family:system-ui;font-size:13px">
+            <b>${s.sector}</b><br>
+            Circuito: ${s.circuito}<br>
+            Estado: <b>${netos} / ${UMBRAL_APAGON} reportes</b><br>
+            <button onclick="window.reportarLuzRestablecida('${s.circuito}','${s.sector}')" style="margin-top:6px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700">💡 Ya llegó la luz aquí</button>
+          </div>
+        `);
+
+        circle.addTo(capaSectores);
       });
     }
 
@@ -82,7 +81,6 @@ window.addEventListener('load', () => {
       if (ahora - ultimo < COOLDOWN_LUZ) {
         return alert('Ya confirmaste "llegó la luz" hace poco. Espera 60 minutos.');
       }
-
       if (!confirm(`¿Confirmas que ya llegó la luz en ${sectorNombre}?`)) return;
 
       await dbLuz.collection('reportes_luz').add({
@@ -95,7 +93,7 @@ window.addEventListener('load', () => {
       alert('💡 Confirmado. Gracias por avisar a tus vecinos.');
     };
 
-    window.reportarFalla = async (tipoFalla) => {
+    window.reportarFalla = async () => {
       const ultimo = parseInt(localStorage.getItem('ultimo_reporte_falla') || '0');
       const ahora = Date.now();
       if (ahora - ultimo < COOLDOWN_FALLA) {
@@ -106,35 +104,28 @@ window.addEventListener('load', () => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
 
-        let sectorEncontrado = null;
-        if (sectoresGeo) {
-          for (const feat of sectoresGeo.features) {
-            if (turf.booleanPointInPolygon([lng, lat], feat)) {
-              sectorEncontrado = feat;
-              break;
-            }
-          }
+        let mejor = null;
+        let mejorDist = Infinity;
+        for (const s of sectores) {
+          const d = Math.hypot(s.lat - lat, s.lng - lng);
+          if (d < mejorDist) { mejorDist = d; mejor = s; }
         }
 
-        if (!sectorEncontrado) {
-          return alert('No se encontró un sector eléctrico registrado en tu ubicación.');
+        if (!mejor || mejorDist > 0.02) {
+          return alert('No se encontró un sector eléctrico cerca de tu ubicación.');
         }
-
-        const circuito = sectorEncontrado.properties.circuito;
-        const nombreSector = sectorEncontrado.properties.nombre;
 
         await dbLuz.collection('reportes_luz').add({
-          circuito,
-          sector: nombreSector,
+          circuito: mejor.circuito,
+          sector: mejor.sector,
           tipo: 'falla',
           fecha: ahora
         });
         localStorage.setItem('ultimo_reporte_falla', String(ahora));
-        alert(`🔴 Reporte enviado en ${nombreSector}. Los vecinos del circuito lo verán en tiempo real.`);
+        alert(`🔴 Reporte enviado en ${mejor.sector} (${mejor.circuito}). Los vecinos lo verán en tiempo real.`);
       }, () => alert('Activa la ubicación para reportar.'));
     };
 
-    // Botón flotante de reporte
     if (!document.getElementById('btn-reporte-luz')) {
       const btn = document.createElement('button');
       btn.id = 'btn-reporte-luz';
@@ -142,7 +133,7 @@ window.addEventListener('load', () => {
       btn.style.cssText = 'position:absolute;top:110px;left:12px;z-index:1200;padding:10px 14px;background:#dc2626;color:#fff;border:none;border-radius:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);';
       btn.onclick = () => {
         if (confirm('¿Reportar que no hay luz en tu zona?')) {
-          window.reportarFalla('sin_luz');
+          window.reportarFalla();
         }
       };
       document.body.appendChild(btn);
