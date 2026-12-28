@@ -60,6 +60,7 @@ window.addEventListener('load', () => {
 
         const layer = L.geoJSON(feat, {
           style: style,
+          interactive: netos > 0, // solo clickeable si hay reportes
           onEachFeature: (feature, layer) => {
             layer.bindPopup(`
               <div style="font-family:system-ui;font-size:13px">
@@ -132,5 +133,19 @@ window.addEventListener('load', () => {
         alert(`🔴 Reporte enviado en ${nombreSector}. Los vecinos del circuito lo verán en tiempo real.`);
       }, () => alert('Activa la ubicación para reportar.'));
     };
+
+    // Botón flotante de reporte
+    if (!document.getElementById('btn-reporte-luz')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-reporte-luz';
+      btn.textContent = '🔴 Reportar falla';
+      btn.style.cssText = 'position:absolute;top:110px;left:12px;z-index:1200;padding:10px 14px;background:#dc2626;color:#fff;border:none;border-radius:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);';
+      btn.onclick = () => {
+        if (confirm('¿Reportar que no hay luz en tu zona?')) {
+          window.reportarFalla('sin_luz');
+        }
+      };
+      document.body.appendChild(btn);
+    }
   }, 1000);
 });
