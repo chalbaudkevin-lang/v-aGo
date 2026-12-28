@@ -4,6 +4,24 @@
     {
       "type": "Feature",
       "properties": {
+        "id": "circuito_av_universidad",
+        "nombre": "El Limón, Mata Seca y Av. Universidad",
+        "subestacion": "S/E El Limón",
+        "color": "#5bc0de",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.6435, 10.3130], [-67.6240, 10.3110], [-67.6140, 10.2960], [-67.6135, 10.2895],
+          [-67.6255, 10.2915], [-67.6380, 10.2940], [-67.6435, 10.3130]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
         "id": "circuito_cana_azucar",
         "nombre": "Caña de Azúcar, Urb. Arsenal y José Félix Ribas",
         "subestacion": "S/E El Limón",
@@ -14,24 +32,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.648, 10.289], [-67.624, 10.292], [-67.621, 10.273], [-67.645, 10.276], [-67.648, 10.289]
-        ]]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "circuito_av_universidad",
-        "nombre": "El Limón, Mata Seca y Av. Universidad",
-        "subestacion": "S/E El Limón",
-        "color": "#76d7ea",
-        "estado": "Con luz",
-        "reportes": 0
-      },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [[
-          [-67.642, 10.315], [-67.625, 10.312], [-67.610, 10.288], [-67.624, 10.292], [-67.642, 10.315]
+          [-67.6380, 10.2940], [-67.6255, 10.2915], [-67.6235, 10.2735], [-67.6365, 10.2715],
+          [-67.6440, 10.2740], [-67.6420, 10.2860], [-67.6380, 10.2940]
         ]]
       }
     },
@@ -48,7 +50,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.624, 10.292], [-67.610, 10.288], [-67.606, 10.268], [-67.621, 10.273], [-67.624, 10.292]
+          [-67.6255, 10.2915], [-67.6135, 10.2895], [-67.6065, 10.2830], [-67.6075, 10.2710],
+          [-67.6235, 10.2735], [-67.6255, 10.2915]
         ]]
       }
     },
@@ -65,7 +68,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.595, 10.328], [-67.572, 10.325], [-67.575, 10.298], [-67.592, 10.300], [-67.595, 10.328]
+          [-67.5960, 10.3260], [-67.5730, 10.3230], [-67.5760, 10.2980], [-67.5930, 10.3000],
+          [-67.5960, 10.3260]
         ]]
       }
     },
@@ -75,14 +79,15 @@
         "id": "circuito_la_floresta",
         "nombre": "La Floresta, La Soledad, El Bosque y Cantarrana",
         "subestacion": "S/E Las Delicias",
-        "color": "#b6d7a8",
+        "color": "#93c47d",
         "estado": "Con luz",
         "reportes": 0
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.598, 10.300], [-67.575, 10.298], [-67.576, 10.276], [-67.598, 10.278], [-67.598, 10.300]
+          [-67.5930, 10.3000], [-67.5760, 10.2980], [-67.5780, 10.2760], [-67.6065, 10.2830],
+          [-67.5930, 10.3000]
         ]]
       }
     },
@@ -99,7 +104,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.575, 10.282], [-67.552, 10.280], [-67.555, 10.260], [-67.576, 10.262], [-67.575, 10.282]
+          [-67.5760, 10.2980], [-67.5560, 10.2940], [-67.5580, 10.2640], [-67.5780, 10.2660],
+          [-67.5780, 10.2760], [-67.5760, 10.2980]
         ]]
       }
     },
@@ -116,7 +122,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.606, 10.278], [-67.584, 10.276], [-67.585, 10.260], [-67.606, 10.262], [-67.606, 10.278]
+          [-67.6065, 10.2830], [-67.5780, 10.2760], [-67.5780, 10.2620], [-67.6075, 10.2640],
+          [-67.6075, 10.2710], [-67.6065, 10.2830]
         ]]
       }
     },
@@ -133,7 +140,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.606, 10.262], [-67.585, 10.260], [-67.586, 10.244], [-67.608, 10.246], [-67.606, 10.262]
+          [-67.6075, 10.2640], [-67.5840, 10.2620], [-67.5860, 10.2460], [-67.6085, 10.2480],
+          [-67.6075, 10.2640]
         ]]
       }
     },
@@ -150,58 +158,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.621, 10.268], [-67.606, 10.262], [-67.608, 10.238], [-67.624, 10.242], [-67.621, 10.268]
-        ]]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "circuito_san_jacinto",
-        "nombre": "San Jacinto, Parque Aragua y La Barraca",
-        "subestacion": "S/E San Jacinto",
-        "color": "#f9cb9c",
-        "estado": "Con luz",
-        "reportes": 0
-      },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [[
-          [-67.585, 10.260], [-67.558, 10.258], [-67.560, 10.242], [-67.586, 10.244], [-67.585, 10.260]
-        ]]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "circuito_pinonal",
-        "nombre": "Piñonal y Los Samanes",
-        "subestacion": "S/E San Jacinto",
-        "color": "#c9daf8",
-        "estado": "Con luz",
-        "reportes": 0
-      },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [[
-          [-67.586, 10.244], [-67.558, 10.242], [-67.560, 10.220], [-67.582, 10.222], [-67.586, 10.244]
-        ]]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "circuito_guasimal",
-        "nombre": "Guasimal, El Tierral y La Morita I",
-        "subestacion": "S/E San Jacinto",
-        "color": "#8e7cc3",
-        "estado": "Con luz",
-        "reportes": 0
-      },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [[
-          [-67.558, 10.258], [-67.528, 10.256], [-67.530, 10.236], [-67.560, 10.238], [-67.558, 10.258]
+          [-67.6235, 10.2735], [-67.6075, 10.2710], [-67.6085, 10.2480], [-67.6240, 10.2495],
+          [-67.6235, 10.2735]
         ]]
       }
     },
@@ -218,7 +176,62 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.648, 10.273], [-67.621, 10.270], [-67.624, 10.246], [-67.650, 10.250], [-67.648, 10.273]
+          [-67.6440, 10.2740], [-67.6365, 10.2715], [-67.6235, 10.2735], [-67.6240, 10.2495],
+          [-67.6460, 10.2510], [-67.6440, 10.2740]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "circuito_san_jacinto",
+        "nombre": "San Jacinto, Parque Aragua y La Barraca",
+        "subestacion": "S/E San Jacinto",
+        "color": "#f9cb9c",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.5840, 10.2620], [-67.5580, 10.2640], [-67.5600, 10.2440], [-67.5860, 10.2460],
+          [-67.5840, 10.2620]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "circuito_pinonal",
+        "nombre": "Piñonal y Los Samanes",
+        "subestacion": "S/E San Jacinto",
+        "color": "#c9daf8",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.5860, 10.2460], [-67.5600, 10.2440], [-67.5620, 10.2240], [-67.5840, 10.2260],
+          [-67.5860, 10.2460]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "circuito_guasimal",
+        "nombre": "Guasimal, El Tierral y La Morita I",
+        "subestacion": "S/E San Jacinto",
+        "color": "#8e7cc3",
+        "estado": "Con luz",
+        "reportes": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-67.5580, 10.2640], [-67.5300, 10.2600], [-67.5320, 10.2380], [-67.5600, 10.2440],
+          [-67.5580, 10.2640]
         ]]
       }
     },
@@ -235,7 +248,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.608, 10.246], [-67.586, 10.244], [-67.582, 10.224], [-67.606, 10.226], [-67.608, 10.246]
+          [-67.6085, 10.2480], [-67.5860, 10.2460], [-67.5840, 10.2260], [-67.6070, 10.2280],
+          [-67.6085, 10.2480]
         ]]
       }
     },
@@ -252,7 +266,8 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [-67.638, 10.244], [-67.608, 10.238], [-67.612, 10.205], [-67.642, 10.212], [-67.638, 10.244]
+          [-67.6460, 10.2510], [-67.6085, 10.2480], [-67.6110, 10.2120], [-67.6440, 10.2160],
+          [-67.6460, 10.2510]
         ]]
       }
     }
