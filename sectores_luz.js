@@ -1,6 +1,11 @@
 // ===== SISTEMA DE POLÍGONOS POR CIRCUITO ELÉCTRICO =====
 window.addEventListener('load', () => {
   setTimeout(() => {
+    if (typeof mapa === 'undefined' || typeof dbLuz === 'undefined' || typeof turf === 'undefined') {
+      console.warn('Falta mapa, dbLuz o turf. Revisa index.html');
+      return;
+    }
+
     const UMBRAL_APAGON = 10;
     const VENTANA_MS = 2 * 60 * 60 * 1000;
     const COOLDOWN_FALLA = 60 * 60 * 1000;
