@@ -23,6 +23,6 @@
   { "circuito": "circuito_independencia", "sector": "Independencia", "lat": 10.2395, "lng": -67.5965 },
   { "circuito": "circuito_independencia", "sector": "San Agustín", "lat": 10.2315, "lng": -67.5955 },
   { "circuito": "circuito_independencia", "sector": "Hipódromo", "lat": 10.2285, "lng": -67.5855 },
-  { "circuito": "circuito_san_vicente", "sector": "San Vicente", "lat": 10.2235, "lng": -67.6255 },
-  { "circuito": "circuito_san_vicente", "sector": "Zona Industrial San Vicente", "lat": 10.2185, "lng": -67.6185 }
+  { "circuito": "circuito_san_vicente", "sector": "San Vicente", "lat": 10.2370, "lng": -67.6180 },
+  { "circuito": "circuito_san_vicente", "sector": "Zona Industrial San Vicente", "lat": 10.2250, "lng": -67.6120 }
 ]
