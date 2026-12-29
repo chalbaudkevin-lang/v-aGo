@@ -1,8 +1,12 @@
-// ===== SISTEMA DE LUZ POR CIRCUITO (PUNTOS + FIREBASE) =====
+// ===== SISTEMA DE LUZ POR CIRCUITO (POLÍGONOS GEOJSON + FIREBASE) =====
 window.addEventListener('load', () => {
   setTimeout(() => {
     if (typeof mapa === 'undefined' || typeof dbLuz === 'undefined') {
       console.warn('Falta mapa o dbLuz');
+      return;
+    }
+    if (typeof turf === 'undefined') {
+      console.error('Falta Turf.js. Agrégalo en index.html');
       return;
     }
 
@@ -12,17 +16,64 @@ window.addEventListener('load', () => {
     const COOLDOWN_LUZ = 60 * 60 * 1000;
 
     const capaSectores = L.layerGroup().addTo(mapa);
-    let sectores = [];
+    let geoJSONData = null;
     let conteoPorCircuito = {};
+    let capasPorFeature = [];
 
-    fetch('sectores.json')
+    fetch('sectores.geojson')
       .then(r => r.json())
       .then(data => {
-        sectores = data;
-        dibujarSectores();
+        geoJSONData = data;
+        inicializarPoligonos();
         escucharReportes();
       })
-      .catch(err => console.error('No se pudo cargar sectores.json:', err));
+      .catch(err => console.error('No se pudo cargar sectores.geojson:', err));
+
+    function estiloPoligono(netos) {
+      if (netos >= UMBRAL_APAGON) {
+        return { color: '#ff0000', fillColor: '#ff0000', fillOpacity: 0.40, weight: 2 };
+      }
+      if (netos >= 1) {
+        return { color: '#ffaa00', fillColor: '#ffaa00', fillOpacity: 0.25, weight: 2 };
+      }
+      return { color: 'transparent', fillColor: 'transparent', fillOpacity: 0, opacity: 0 };
+    }
+
+    function inicializarPoligonos() {
+      capaSectores.clearLayers();
+      capasPorFeature = [];
+
+      geoJSONData.features.forEach(feature => {
+        const layer = L.geoJSON(feature, {
+          style: estiloPoligono(0),
+          onEachFeature: (f, l) => {
+            l.on('click', () => {
+              const circ = f.properties.circuito;
+              const netos = conteoPorCircuito[circ] || 0;
+              if (netos > 0) {
+                mostrarPopup(f, l, netos);
+              }
+            });
+          }
+        });
+        layer.addTo(capaSectores);
+        capasPorFeature.push({ feature, layer });
+      });
+    }
+
+    function mostrarPopup(feature, layer, netos) {
+      const p = feature.properties;
+      const popupHtml = `
+        <div style="font-family:system-ui;font-size:13px;min-width:180px">
+          <b>${p.nombre}</b><br>
+          Circuito: ${p.circuito}<br>
+          Subestación: ${p.subestacion || ''}<br>
+          Estado: <b>${netos} / ${UMBRAL_APAGON} reportes</b><br>
+          <button onclick="window.reportarLuzRestablecida('${p.circuito}','${p.nombre}')" style="margin-top:6px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700">💡 Ya llegó la luz aquí</button>
+        </div>
+      `;
+      layer.bindPopup(popupHtml).openPopup();
+    }
 
     function escucharReportes() {
       const hace2h = Date.now() - VENTANA_MS;
@@ -37,41 +88,15 @@ window.addEventListener('load', () => {
             if (d.tipo === 'falla') conteoPorCircuito[d.circuito] += 1;
             else if (d.tipo === 'restablecido') conteoPorCircuito[d.circuito] = Math.max(0, conteoPorCircuito[d.circuito] - 2);
           });
-          dibujarSectores();
+          actualizarEstilos();
         });
     }
 
-    function dibujarSectores() {
-      capaSectores.clearLayers();
-
-      sectores.forEach(s => {
-        const netos = conteoPorCircuito[s.circuito] || 0;
-        if (netos === 0) return;
-
-        const esRojo = netos >= UMBRAL_APAGON;
-        const color = esRojo ? '#ff0000' : '#ffaa00';
-        const radius = esRojo ? 250 : 200;
-        const fillOpacity = esRojo ? 0.35 : 0.25;
-
-        const circle = L.circle([s.lat, s.lng], {
-          radius: radius,
-          color: color,
-          fillColor: color,
-          fillOpacity: fillOpacity,
-          weight: 2,
-          interactive: true
-        });
-
-        circle.bindPopup(`
-          <div style="font-family:system-ui;font-size:13px">
-            <b>${s.sector}</b><br>
-            Circuito: ${s.circuito}<br>
-            Estado: <b>${netos} / ${UMBRAL_APAGON} reportes</b><br>
-            <button onclick="window.reportarLuzRestablecida('${s.circuito}','${s.sector}')" style="margin-top:6px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:700">💡 Ya llegó la luz aquí</button>
-          </div>
-        `);
-
-        circle.addTo(capaSectores);
+    function actualizarEstilos() {
+      capasPorFeature.forEach(({ feature, layer }) => {
+        const circ = feature.properties.circuito;
+        const netos = conteoPorCircuito[circ] || 0;
+        layer.setStyle(estiloPoligono(netos));
       });
     }
 
@@ -104,25 +129,32 @@ window.addEventListener('load', () => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
 
-        let mejor = null;
-        let mejorDist = Infinity;
-        for (const s of sectores) {
-          const d = Math.hypot(s.lat - lat, s.lng - lng);
-          if (d < mejorDist) { mejorDist = d; mejor = s; }
+        if (!geoJSONData || !geoJSONData.features) {
+          return alert('Los sectores aún están cargando. Intenta de nuevo.');
         }
 
-        if (!mejor || mejorDist > 0.02) {
-          return alert('No se encontró un sector eléctrico cerca de tu ubicación.');
+        const punto = turf.point([lng, lat]);
+        let sectorEncontrado = null;
+
+        for (const feature of geoJSONData.features) {
+          if (turf.booleanPointInPolygon(punto, feature)) {
+            sectorEncontrado = feature.properties;
+            break;
+          }
+        }
+
+        if (!sectorEncontrado) {
+          return alert('Tu ubicación no está dentro de un circuito registrado.');
         }
 
         await dbLuz.collection('reportes_luz').add({
-          circuito: mejor.circuito,
-          sector: mejor.sector,
+          circuito: sectorEncontrado.circuito,
+          sector: sectorEncontrado.nombre,
           tipo: 'falla',
           fecha: ahora
         });
         localStorage.setItem('ultimo_reporte_falla', String(ahora));
-        alert(`🔴 Reporte enviado en ${mejor.sector} (${mejor.circuito}). Los vecinos lo verán en tiempo real.`);
+        alert(`🔴 Reporte enviado en ${sectorEncontrado.nombre} (${sectorEncontrado.circuito}).`);
       }, () => alert('Activa la ubicación para reportar.'));
     };
 
