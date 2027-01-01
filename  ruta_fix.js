@@ -18,45 +18,48 @@ window.addEventListener('load', () => {
       return null;
     }
 
-    window.activarRutaHaciaMi = async function() {
-      if (typeof destinoActual === 'undefined' || !destinoActual) {
-        return alert('Toca primero un destino en el mapa.');
-      }
+    // Ocultar tarjeta de ubicación vieja
+document.getElementById('location-card').style.display = 'none';
 
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        const ruta = await calcularRutaReal(origen, destinoActual);
-        if (!ruta) return alert('No se pudo calcular la ruta.');
+const km = ruta.distance / 1000;
+const tiempo = Math.round(ruta.duration / 60);
+const instruccion = ruta.legs?.[0]?.steps?.[0]?.instruction
+  || (ruta.legs?.[0]?.steps?.[0]?.name
+    ? `Avanza por ${ruta.legs[0].steps[0].name}`
+    : 'Sigue la ruta marcada');
 
-        document.getElementById('location-card').style.display = 'none';
-        document.getElementById('route-panel').style.display = 'block';
+// Convertir coords [lng, lat] a Leaflet [lat, lng]
+const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
 
-        const km = (ruta.distance / 1000).toFixed(1);
-        const tiempo = Math.round(ruta.duration / 60);
+// Dibujar ruta neón
+dibujarRutaNeon(coords);
 
-        document.getElementById('route-title').textContent = `🧭 Ruta hacia ${destinoActual.nombre}`;
-        document.getElementById('route-stats').innerHTML = `<span>🚗 ${tiempo} min</span><span>📏 ${km} km</span><span>🟢 Tráfico fluido</span>`;
+// Detectar si cruza una zona con corte de luz
+let hayCorte = false;
+try {
+  if (typeof geoJSONData !== 'undefined' && geoJSONData?.features && typeof conteoPorCircuito !== 'undefined') {
+    const linea = turf.lineString(ruta.geometry.coordinates);
+    hayCorte = geoJSONData.features.some(f => {
+      const circ = f.properties.circuito;
+      const netos = conteoPorCircuito[circ] || 0;
+      return netos >= 1 && turf.booleanIntersects(linea, f);
+    });
+  }
+} catch (e) { console.warn('Chequeo corte falló:', e); }
 
-        const pasos = [];
-        (ruta.legs?.[0]?.steps || []).forEach(s => {
-          const dist = s.distance > 1000 ? `${(s.distance/1000).toFixed(1)} km` : `${Math.round(s.distance)} m`;
-          pasos.push(`${s.maneuver?.type || 'avanza'} en <b>${s.name || 'vía'}</b> (${dist})`);
-        });
-        document.getElementById('route-steps').innerHTML = pasos.slice(0, 15).map(p => `<li>${p}</li>`).join('');
+// Mostrar tarjeta nueva
+mostrarRutaNueva(km, tiempo, instruccion, hayCorte);
 
-        if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
-        const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
-        window.rutaLayer = L.polyline(coords, { color: '#00d4ff', weight: 6 }).addTo(mapa);
 
-        try {
-          const bounds = L.latLngBounds(coords);
-          mapa.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
-        } catch (e) { console.warn('fitBounds falló:', e); }
+// ===== RUTA NUEVA ESTILO GRIDPULSE =====
+        // Flechas opcionales
+        if (typeof agregarFlechasRuta === 'function') {
+          agregarFlechasRuta(coords);
+        }
       }, () => alert('Activa la ubicación.'));
     };
   }, 800);
 });
-// ===== RUTA NUEVA ESTILO GRIDPULSE =====
 function mostrarRutaNueva(distanciaKm, tiempoMin, instruccion, hayCorte) {
   document.getElementById('ruta-resumen-txt').textContent =
     `${tiempoMin} min · ${distanciaKm.toFixed(1)} km`;
