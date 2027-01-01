@@ -86,6 +86,7 @@ body, html {
   background: var(--bg);
   color: var(--texto);
   font-family: system-ui, -apple-system, sans-serif;
+}
 
 #btn-reportar-falla {
   position: fixed;
@@ -248,7 +249,7 @@ body, html {
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  cursor: pointer;
+  cursor: pointer;}
 /* Ocultar solo los paneles que no usamos */
 #results-panel,
 .poi-card,
@@ -419,6 +420,19 @@ body, html {
   <ol class="route-steps" id="route-steps"></ol>
   <button class="share-btn" onclick="compartirRuta()">📤 Compartir ruta por WhatsApp</button>
 </div>
+<!-- TARJETA DE RUTA NUEVA -->
+<div id="ruta-sheet">
+  <div class="ruta-fila-top">
+    <span class="ruta-resumen" id="ruta-resumen-txt">4 min · 1.2 km</span>
+    <span class="ruta-chip-luz" id="ruta-chip-luz">✓ Ruta con luz estable</span>
+    <button class="ruta-cerrar" onclick="cerrarRutaNueva()">✕</button>
+  </div>
+  <div class="ruta-instruccion" id="ruta-instruccion-txt">↰ Gira a la izquierda hacia Urb. El Arenal (150 m)</div>
+  <button class="btn-finalizar-ruta" onclick="finalizarRuta()">
+    ⏹ Finalizar ruta
+  </button>
+</div>
+
 
 <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
