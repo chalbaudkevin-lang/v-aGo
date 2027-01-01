@@ -19,7 +19,7 @@ window.addEventListener('load', () => {
         if (r && r.geometry) return r;
       } catch (e) { console.warn('Proxy falló:', e); }
 
-      // 2. Router público alemán de OSM (CORS permitido)
+      // 2. OSM Alemania
       try {
         const urlDE = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
         const res2 = await fetch(urlDE);
@@ -34,7 +34,7 @@ window.addEventListener('load', () => {
         if (data3.routes && data3.routes[0]) return data3.routes[0];
       } catch (e) { console.warn('OSRM directo falló:', e); }
 
-      // 4. Fallback línea recta (nunca falla)
+      // 4. Fallback línea recta (SIEMPRE devuelve algo)
       const R = 6371;
       const dLat = (destino.lat - origen.lat) * Math.PI / 180;
       const dLng = (destino.lng - origen.lng) * Math.PI / 180;
