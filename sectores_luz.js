@@ -171,18 +171,7 @@ window.addEventListener('load', () => {
     // --- Botón rojo Reportar falla (si no existe ya) ---
     
     // --- Botón verde Ya llegó la luz (nuevo) ---
-    if (!document.getElementById('btn-luz-restablecida')) {
-      const btnLuz = document.createElement('button');
-      btnLuz.id = 'btn-luz-restablecida';
-      btnLuz.textContent = '💡 Ya llegó la luz';
-      btnLuz.style.cssText = 'position:absolute;bottom:140px;right:12px;z-index:1200;padding:10px 14px;background:#16a34a;color:#fff;border:none;border-radius:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);';
-      btnLuz.onclick = () => {
-        if (confirm('¿Confirmar que ya llegó la luz en tu zona?')) {
-          window.reportarLuzPorGPS();
-        }
-      };
-      document.body.appendChild(btnLuz);
-    }
+    
   }, 1000);
 // --- INTERFAZ: EVENTOS DE BOTONES Y SHEETS ---
 const sheetReporte = document.getElementById('sheet-reporte');
