@@ -264,9 +264,6 @@ body, html {
 <body>
 
 <div id="map"></div>
-<!-- BOTÓN ROJO REPORTAR FALLA -->
-<button id="btn-reportar-falla">🔴 Reportar falla</button>
-
 <!-- SHEET 1: REPORTAR EN TU UBICACIÓN -->
 <div class="bottom-sheet" id="sheet-reporte">
   <div class="sheet-titulo">
@@ -274,12 +271,7 @@ body, html {
     <span class="sheet-cerrar" data-cerrar="sheet-reporte">✕</span>
   </div>
   <div class="chip-verde">🎯 GPS verificado · <span id="gps-sector">Buscando sector...</span></div>
-  <div class="grid-reporte">
-    <button class="opcion-reporte activo" data-tipo="sin_luz"><b>⚡ Sin luz</b><small>Corte total</small></button>
-    <button class="opcion-reporte" data-tipo="bajon"><b>📉 Bajón / Voltaje</b><small>Fluctuación</small></button>
-    <button class="opcion-reporte" data-tipo="transformador"><b>🏗️ Transformador / Poste</b><small>Avería local</small></button>
-    <button class="opcion-reporte" data-tipo="semaforo"><b>🚦 Semáforo / Vía</b><small>Sin servicio / Obstruido</small></button>
-  </div>
+  
   <button class="btn-rojo-grande" id="confirmar-reporte-falla">⚠️ Confirmar reporte de falla</button>
   <button class="btn-verde-outline" id="confirmar-luz-volvio">💡 ¡Ya volvió la luz en este sector!</button>
 </div>
