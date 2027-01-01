@@ -682,7 +682,53 @@ function mostrarRuta(ruta, destinoNombre) {
   mapa.fitBounds(rutaLayer.getBounds(), { padding: [60, 60] });
 }
 
-window.activarRutaHaciaMi_VIEJA = async () => {
+function dibujarRutaNeon(coords) {
+  if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
+  window.rutaLayer = L.polyline(coords, {
+    color: '#00d4ff',
+    weight: 6,
+    opacity: 0.95,
+    className: 'ruta-neon'
+  }).addTo(mapa);
+}
+
+function mostrarRutaNueva(km, tiempo, instruccion, hayCorte) {
+  const sheet = document.getElementById('ruta-sheet');
+  if (!sheet) return;
+  sheet.classList.add('abierto');
+  document.getElementById('ruta-resumen-txt').textContent = `${tiempo} min · ${km.toFixed(1)} km`;
+  document.getElementById('ruta-instruccion-txt').textContent = instruccion || 'Ruta calculada';
+  const chip = document.getElementById('ruta-chip-luz');
+  if (chip) {
+    if (hayCorte) {
+      chip.textContent = '⚠️ Ruta con corte de luz';
+      chip.style.background = 'rgba(239,68,68,0.16)';
+      chip.style.borderColor = 'rgba(239,68,68,0.5)';
+      chip.style.color = '#fca5a5';
+    } else {
+      chip.textContent = '✓ Ruta con luz estable';
+      chip.style.background = 'rgba(34,197,94,0.16)';
+      chip.style.borderColor = 'rgba(34,197,94,0.45)';
+      chip.style.color = '#86efac';
+    }
+  }
+}
+
+function agregarFlechasRuta(coords) {
+}
+
+window.cerrarRutaNueva = () => {
+  const sheet = document.getElementById('ruta-sheet');
+  if (sheet) sheet.classList.remove('abierto');
+  if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
+};
+
+window.finalizarRuta = () => {
+  window.cerrarRutaNueva();
+  if (window.rutaLayer) mapa.removeLayer(window.rutaLayer);
+};
+
+window.activarRutaHaciaMi = async () => {
   if (!destinoActual) return alert('Toca primero un destino en el mapa.');
 
   navigator.geolocation.getCurrentPosition(async (pos) => {
