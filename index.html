@@ -341,16 +341,31 @@ body, html {
 </div>
 
 <div class="search-bar">
-  <span class="search-icon">🔍</span>
-  <input id="search-input" type="text" placeholder="Buscar destino, dirección o coordenadas..." oninput="buscarLugar(this.value)" />
+  <span class="search-icon">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+  </span>
+  <input id="search-input" type="text" placeholder="Buscar destino, dirección o coordenadas." oninput="buscarLugar(this.value)" />
   <button class="clear-btn" onclick="limpiarBusqueda()">✕</button>
 </div>
 
 <div class="results-panel" id="results-panel"></div>
-
 <div class="floating-controls">
-  <button class="earth-btn" id="btn-gps" onclick="toggleGPS()">📍</button>
-  <button class="earth-btn active" id="btn-sat" onclick="toggleMapaBase()">🛰️</button>
+  <button class="earth-btn" id="btn-gps" onclick="toggleGPS()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+    </svg>
+  </button>
+  <button class="earth-btn active" id="btn-sat" onclick="toggleMapaBase()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+      <polyline points="2 17 12 22 22 17"></polyline>
+      <polyline points="2 12 12 17 22 12"></polyline>
+    </svg>
+  </button>
 </div>
 
 <div class="location-card" id="location-card">
