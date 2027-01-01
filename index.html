@@ -654,14 +654,29 @@ window.activarRutaHaciaMi = async () => {
     const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`;
 
     try {
-      const res = await fetch('https://vago-proxy-git.chalbaudkevin.workers.dev/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: urlOSRM })
-      });
-      const data = await res.json();
-      const ruta = data.routes?.[0];
-      if (!ruta) return alert('No se pudo calcular la ruta.');
+      let ruta = null;
+
+      // 1. Intentar con el worker proxy (como en ruta_fix.js)
+      try {
+        const res = await fetch('https://vago-proxy-git.chalbaudkevin.workers.dev/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: urlOSRM })
+        });
+        const data = await res.json();
+        ruta = data.routes?.[0] || data;
+      } catch (e) { console.warn('Proxy falló, probando directo:', e); }
+
+      // 2. Si falla el proxy, intentar directo con OSRM
+      if (!ruta || !ruta.geometry) {
+        const res2 = await fetch(urlOSRM);
+        const data2 = await res2.json();
+        ruta = data2.routes?.[0];
+      }
+
+      if (!ruta || !ruta.geometry) {
+        return alert('No se pudo calcular la ruta.');
+      }
 
       document.getElementById('location-card').style.display = 'none';
 
