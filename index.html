@@ -682,7 +682,7 @@ function mostrarRuta(ruta, destinoNombre) {
   mapa.fitBounds(rutaLayer.getBounds(), { padding: [60, 60] });
 }
 
-window.activarRutaHaciaMi = async () => {
+window.activarRutaHaciaMi_VIEJA = async () => {
   if (!destinoActual) return alert('Toca primero un destino en el mapa.');
 
   navigator.geolocation.getCurrentPosition(async (pos) => {
