@@ -196,4 +196,48 @@ window.addEventListener('load', () => {
       document.body.appendChild(btnLuz);
     }
   }, 1000);
+// --- INTERFAZ: EVENTOS DE BOTONES Y SHEETS ---
+const sheetReporte = document.getElementById('sheet-reporte');
+const sheetCircuito = document.getElementById('sheet-circuito');
+
+document.getElementById('btn-reportar-falla')?.addEventListener('click', () => {
+  sheetReporte?.classList.add('abierto');
+});
+
+document.querySelectorAll('[data-cerrar]').forEach(el => {
+  el.onclick = () => {
+    const target = document.getElementById(el.dataset.cerrar);
+    if (target) target.classList.remove('abierto');
+  };
+});
+
+let tipoSeleccionado = 'sin_luz';
+document.querySelectorAll('.opcion-reporte').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.opcion-reporte').forEach(b => b.classList.remove('activo'));
+    btn.classList.add('activo');
+    tipoSeleccionado = btn.dataset.tipo;
+  };
+});
+
+document.getElementById('confirmar-reporte-falla')?.addEventListener('click', () => {
+  window.reportarFalla(tipoSeleccionado);
+  sheetReporte?.classList.remove('abierto');
+});
+
+document.getElementById('confirmar-luz-volvio')?.addEventListener('click', () => {
+  window.reportarLuzPorGPS();
+  sheetReporte?.classList.remove('abierto');
+});
+
+document.getElementById('sheet-luz-volvio')?.addEventListener('click', () => {
+  window.reportarLuzPorGPS();
+  sheetCircuito?.classList.remove('abierto');
+});
+
+document.getElementById('sheet-compartir-circ')?.addEventListener('click', () => {
+  const titulo = document.getElementById('circ-titulo')?.textContent || 'Circuito';
+  const txt = encodeURIComponent(`⚠️ Sin luz en ${titulo}. Reportado en la app comunitaria de Maracay.`);
+  window.open(`https://wa.me/?text=${txt}`, '_blank');
+});
 });
