@@ -169,19 +169,7 @@ window.addEventListener('load', () => {
     };
 
     // --- Botón rojo Reportar falla (si no existe ya) ---
-    if (!document.getElementById('btn-reporte-luz')) {
-      const btn = document.createElement('button');
-      btn.id = 'btn-reporte-luz';
-      btn.textContent = '🔴 Reportar falla';
-      btn.style.cssText = 'position:absolute;top:110px;left:12px;z-index:1200;padding:10px 14px;background:#dc2626;color:#fff;border:none;border-radius:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);';
-      btn.onclick = () => {
-        if (confirm('¿Reportar que no hay luz en tu zona?')) {
-          window.reportarFalla();
-        }
-      };
-      document.body.appendChild(btn);
-    }
-
+    
     // --- Botón verde Ya llegó la luz (nuevo) ---
     if (!document.getElementById('btn-luz-restablecida')) {
       const btnLuz = document.createElement('button');
