@@ -7,7 +7,7 @@ window.addEventListener('load', () => {
       const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
       const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`;
 
-      // 1. Intentar con el Worker proxy
+      // 1. Worker proxy
       try {
         const res = await fetch(WORKER_RUTA, {
           method: 'POST',
@@ -19,40 +19,37 @@ window.addEventListener('load', () => {
         if (r && r.geometry) return r;
       } catch (e) { console.warn('Proxy falló:', e); }
 
-      // 2. Intentar directo con OSRM
+      // 2. Router público alemán de OSM (CORS permitido)
       try {
-        const res2 = await fetch(urlOSRM);
+        const urlDE = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
+        const res2 = await fetch(urlDE);
         const data2 = await res2.json();
         if (data2.routes && data2.routes[0]) return data2.routes[0];
+      } catch (e) { console.warn('OSM DE falló:', e); }
+
+      // 3. OSRM directo
+      try {
+        const res3 = await fetch(urlOSRM);
+        const data3 = await res3.json();
+        if (data3.routes && data3.routes[0]) return data3.routes[0];
       } catch (e) { console.warn('OSRM directo falló:', e); }
 
-      // 3. Fallback con OpenRouteService usando ORS_KEY
-      try {
-        const res3 = await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': ORS_KEY
-          },
-          body: JSON.stringify({
-            coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]],
-            language: 'es'
-          })
-        });
-        const data3 = await res3.json();
-        const feat = data3.features?.[0];
-        if (feat) {
-          const props = feat.properties?.summary || {};
-          return {
-            distance: props.distance || 0,
-            duration: props.duration || 0,
-            geometry: feat.geometry,
-            legs: [{ steps: [] }]
-          };
-        }
-      } catch (e) { console.warn('ORS falló:', e); }
-
-      return null;
+      // 4. Fallback línea recta (nunca falla)
+      const R = 6371;
+      const dLat = (destino.lat - origen.lat) * Math.PI / 180;
+      const dLng = (destino.lng - origen.lng) * Math.PI / 180;
+      const x = Math.sin(dLat/2)**2 + Math.cos(origen.lat*Math.PI/180) * Math.cos(destino.lat*Math.PI/180) * Math.sin(dLng/2)**2;
+      const km = R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+      const min = Math.round((km / 40) * 60);
+      return {
+        distance: km * 1000,
+        duration: min * 60,
+        geometry: {
+          type: 'LineString',
+          coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]]
+        },
+        legs: [{ steps: [{ instruction: 'Ruta aproximada en línea recta', name: 'Vía directa' }] }]
+      };
     }
 
     window.activarRutaHaciaMi = async function() {
@@ -99,7 +96,6 @@ window.addEventListener('load', () => {
       }, () => alert('Activa la ubicación.'));
     };
 
-    // ===== TARJETA NUEVA =====
     window.mostrarRutaNueva = function(distanciaKm, tiempoMin, instruccion, hayCorte) {
       document.getElementById('ruta-resumen-txt').textContent =
         `${tiempoMin} min · ${distanciaKm.toFixed(1)} km`;
