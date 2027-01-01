@@ -7,7 +7,7 @@ window.addEventListener('load', () => {
       const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
       const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&language=es`;
 
-      // 1. Intentar con el proxy
+      // 1. Intentar con el Worker proxy
       try {
         const res = await fetch(WORKER_RUTA, {
           method: 'POST',
@@ -15,15 +15,42 @@ window.addEventListener('load', () => {
           body: JSON.stringify({ url: urlOSRM })
         });
         const data = await res.json();
-        if (data.routes && data.routes[0]) return data.routes[0];
-      } catch (e) { console.warn('Proxy falló, probando directo:', e); }
+        const r = data.routes?.[0] || (data.geometry ? data : null);
+        if (r && r.geometry) return r;
+      } catch (e) { console.warn('Proxy falló:', e); }
 
-      // 2. Fallback directo a OSRM
+      // 2. Intentar directo con OSRM
       try {
         const res2 = await fetch(urlOSRM);
         const data2 = await res2.json();
         if (data2.routes && data2.routes[0]) return data2.routes[0];
       } catch (e) { console.warn('OSRM directo falló:', e); }
+
+      // 3. Fallback con OpenRouteService usando ORS_KEY
+      try {
+        const res3 = await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': ORS_KEY
+          },
+          body: JSON.stringify({
+            coordinates: [[origen.lng, origen.lat], [destino.lng, destino.lat]],
+            language: 'es'
+          })
+        });
+        const data3 = await res3.json();
+        const feat = data3.features?.[0];
+        if (feat) {
+          const props = feat.properties?.summary || {};
+          return {
+            distance: props.distance || 0,
+            duration: props.duration || 0,
+            geometry: feat.geometry,
+            legs: [{ steps: [] }]
+          };
+        }
+      } catch (e) { console.warn('ORS falló:', e); }
 
       return null;
     }
@@ -38,7 +65,6 @@ window.addEventListener('load', () => {
         const ruta = await calcularRutaReal(origen, destinoActual);
         if (!ruta) return alert('No se pudo calcular la ruta.');
 
-        // Ocultar tarjeta vieja de ubicación
         const locCard = document.getElementById('location-card');
         if (locCard) locCard.style.display = 'none';
 
@@ -51,10 +77,8 @@ window.addEventListener('load', () => {
 
         const coords = ruta.geometry.coordinates.map(c => [c[1], c[0]]);
 
-        // Dibujar ruta neón
         dibujarRutaNeon(coords);
 
-        // Detectar si cruza zona sin luz
         let hayCorte = false;
         try {
           if (typeof geoJSONData !== 'undefined' && geoJSONData?.features && typeof conteoPorCircuito !== 'undefined') {
@@ -67,10 +91,8 @@ window.addEventListener('load', () => {
           }
         } catch (e) { console.warn('Chequeo corte falló:', e); }
 
-        // Mostrar tarjeta nueva
         mostrarRutaNueva(km, tiempo, instruccion, hayCorte);
 
-        // Flechas opcionales
         if (typeof agregarFlechasRuta === 'function') {
           agregarFlechasRuta(coords);
         }
