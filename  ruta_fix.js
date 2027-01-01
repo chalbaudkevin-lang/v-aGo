@@ -56,3 +56,55 @@ window.addEventListener('load', () => {
     };
   }, 800);
 });
+// ===== RUTA NUEVA ESTILO GRIDPULSE =====
+function mostrarRutaNueva(distanciaKm, tiempoMin, instruccion, hayCorte) {
+  document.getElementById('ruta-resumen-txt').textContent =
+    `${tiempoMin} min · ${distanciaKm.toFixed(1)} km`;
+  document.getElementById('ruta-instruccion-txt').textContent =
+    instruccion || 'Sigue la ruta marcada';
+
+  const chip = document.getElementById('ruta-chip-luz');
+  if (hayCorte) {
+    chip.textContent = '⚠ Ruta cruza zona sin luz';
+    chip.style.background = 'rgba(239,68,68,0.16)';
+    chip.style.borderColor = 'rgba(239,68,68,0.5)';
+    chip.style.color = '#fca5a5';
+  } else {
+    chip.textContent = '✓ Ruta con luz estable';
+    chip.style.background = 'rgba(34,197,94,0.16)';
+    chip.style.borderColor = 'rgba(34,197,94,0.45)';
+    chip.style.color = '#86efac';
+  }
+
+  document.getElementById('ruta-sheet').classList.add('abierto');
+}
+
+function cerrarRutaNueva() {
+  document.getElementById('ruta-sheet').classList.remove('abierto');
+}
+
+function finalizarRuta() {
+  cerrarRutaNueva();
+  if (typeof rutaLayer !== 'undefined' && rutaLayer) {
+    mapa.removeLayer(rutaLayer);
+    rutaLayer = null;
+  }
+}
+
+// Dibujar ruta con estilo neón
+function dibujarRutaNeon(coords) {
+  if (typeof rutaLayer !== 'undefined' && rutaLayer) {
+    mapa.removeLayer(rutaLayer);
+  }
+  rutaLayer = L.polyline(coords, {
+    color: '#22d3ee',
+    weight: 7,
+    opacity: 0.95,
+    lineCap: 'round',
+    lineJoin: 'round',
+    className: 'ruta-neon'
+  }).addTo(mapa);
+
+  // Ajustar vista a la ruta
+  mapa.fitBounds(rutaLayer.getBounds(), { padding: [40, 40] });
+}
