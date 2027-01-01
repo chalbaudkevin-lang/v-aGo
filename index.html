@@ -255,6 +255,31 @@ body, html {
 #poi-card {
   display: none !important;
 }
+/* Estilo oscuro para barra y botones derechos */
+.search-bar {
+  background: rgba(15, 28, 46, 0.94) !important;
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+  border-radius: 999px !important;
+  padding: 11px 16px !important;
+  backdrop-filter: blur(10px);
+}
+.search-bar input::placeholder { font-size: 13px; }
+.search-icon { display: flex; align-items: center; color: #94a3b8; font-size: 1rem; }
+.clear-btn { color: #94a3b8; }
+
+.floating-controls { top: 84px !important; }
+.earth-btn {
+  border-radius: 14px !important;
+  background: rgba(15, 28, 46, 0.94) !important;
+  border: 1px solid rgba(255,255,255,0.12) !important;
+  color: #e2e8f0 !important;
+}
+.earth-btn.active {
+  background: rgba(15, 28, 46, 0.94) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255,255,255,0.12) !important;
+}
+.earth-btn svg { color: #e2e8f0; }
 </style>
 </head>
 <body>
