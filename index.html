@@ -324,6 +324,23 @@ body, html {
 .ruta-etiqueta.leaflet-tooltip::before { display: none; }
 body.en-ruta #btn-reportar-falla { display: none; }
 #ruta-sheet::before { content: ""; display: block; width: 44px; height: 4px; border-radius: 99px; background: rgba(148,163,184,0.5); margin: -4px auto 14px; }
+/* ===== TARJETA DE LUGAR ===== */
+.location-card { border-radius: 20px; padding: 12px 16px 16px; bottom: 12px; background: rgba(32,33,36,0.96); }
+.location-card::before { content: ""; display: block; width: 44px; height: 4px; border-radius: 99px; background: rgba(148,163,184,0.5); margin: 0 auto 14px; }
+.loc-fila { display: flex; align-items: flex-start; gap: 8px; }
+.location-card .title { flex: 1; font-size: 17px; font-weight: 800; padding: 3px 0 0; }
+.loc-clima { white-space: nowrap; font-size: 13px; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); }
+.location-card .close-loc { position: static; width: 28px; height: 28px; font-size: 16px; }
+.location-card .address { font-size: 13px; }
+.loc-estado { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 13px; background: rgba(var(--rgb),0.14); border: 1px solid rgba(var(--rgb),0.4); }
+.loc-punto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: rgb(var(--rgb)); box-shadow: 0 0 0 4px rgba(var(--rgb),0.25); }
+.loc-estado b { color: rgb(var(--rgb)); font-weight: 600; }
+.loc-estado small { color: #9aa0a6; font-size: 13px; }
+.loc-botones { display: flex; gap: 10px; margin-top: 12px; }
+.loc-botones button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; padding: 14px 6px; border-radius: 12px; font-size: 14px; font-weight: 700; color: #fff; }
+.loc-botones .btn-trazar { background: #2547a8; border: 1px solid #3b63d1; }
+.loc-botones .btn-confirmar { background: rgba(255,255,255,0.05); border: 1px solid #4b5563; }
+body.en-ruta #location-card { display: none !important; }
 </style>
 </head>
 <body>
@@ -440,20 +457,27 @@ body.en-ruta #btn-reportar-falla { display: none; }
 </div>
 
 <div class="location-card" id="location-card">
-  <button class="close-loc" onclick="cerrarTarjetaUbicacion()">✕</button>
-  <div class="title">📍 <span id="loc-title">Mi ubicación</span></div>
-  <div class="address" id="loc-address">Obteniendo dirección exacta...</div>
-  <div class="live-row">
-    <span id="live-clima">🌡️ —</span>
-    <span id="live-lluvia">💧 —</span>
-    <span id="live-luz">💡 —</span>
+  <div class="loc-fila">
+    <div class="title">⚡ <span id="loc-title">Mi ubicación</span></div>
+    <span class="loc-clima" id="live-clima">🌡️ —</span>
+    <button class="close-loc" onclick="cerrarTarjetaUbicacion()" aria-label="Cerrar">✕</button>
   </div>
-  <div class="coords" id="loc-coords"></div>
-  <div class="extra">
-    <span id="loc-altitude">Altitud: —</span>
-    <span id="loc-precision">Precisión: —</span>
+  <div class="address" id="loc-address">Obteniendo dirección...</div>
+  <div class="loc-estado" id="loc-estado" style="--rgb:148,163,184">
+    <span class="loc-punto"></span>
+    <span><b id="live-luz">Consultando reportes...</b> <small id="live-luz-hace"></small></span>
   </div>
-<button class="how-to-btn" onclick="activarRutaHaciaMi()">🧭 Cómo llegar a este punto</button>
+  <div class="loc-botones">
+    <button class="btn-trazar" id="btn-trazar" onclick="activarRutaHaciaMi()">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 1l11 11-11 11L1 12z" fill="#fff"/><path d="M8 16v-3a2 2 0 0 1 2-2h5m-3-3l3 3-3 3" fill="none" stroke="#2547a8" stroke-width="2"/></svg>
+      Trazar ruta
+    </button>
+    <button class="btn-confirmar" onclick="document.getElementById('sheet-reporte').classList.add('abierto')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>
+      Confirmar estado
+    </button>
+  </div>
+  <div hidden><span id="loc-coords"></span><span id="loc-altitude"></span><span id="loc-precision"></span></div>
 </div>
 
 <div class="route-panel" id="route-panel">
@@ -539,11 +563,10 @@ async function obtenerDireccionExacta(lat, lng) {
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es&zoom=18&addressdetails=1`);
     const data = await res.json();
     const a = data.address || {};
-    const via = a.road || a.pedestrian || a.neighbourhood || a.suburb || '';
-    const num = a.house_number ? ` #${a.house_number}` : '';
+    const via = a.residential || a.neighbourhood || a.suburb || a.road || a.pedestrian || '';
     const ciudad = a.city || a.town || a.village || a.municipality || a.county || '';
     const estado = a.state || '';
-    if (via) return { titulo: `${via}${num}`, direccion: [a.suburb, ciudad, estado].filter(Boolean).join(', ') };
+    if (via) return { titulo: via, direccion: [ciudad, estado].filter(Boolean).join(', ') };
   } catch {}
 
   try {
@@ -569,33 +592,62 @@ async function obtenerClima(lat, lng) {
   }
 }
 
-function estimarLuz(lat, lng, clima) {
-  const hora = new Date().getHours();
-  const esNoche = hora >= 18 || hora <= 5;
-  const tormenta = clima.codigo >= 51 || clima.lluvia > 5;
-  if (tormenta) return { estado: '🟡 Riesgo de corte', color: '#f59e0b' };
-  if (esNoche) return { estado: '🟢 Luz estable (noche)', color: '#16a34a' };
-  return { estado: '🟢 Luz estable', color: '#16a34a' };
+let puntoTarjeta = null;
+
+// Estado de luz según los reportes del circuito donde cae el punto
+function pintarEstadoLuz() {
+  if (!puntoTarjeta) return;
+  const e = window.estadoLuz?.(puntoTarjeta.lat, puntoTarjeta.lng);
+  let rgb = '148,163,184', texto = 'Consultando reportes...', hace = '';
+
+  if (e && !e.circuito) texto = 'Sin datos de luz en esta zona';
+  else if (e && !e.ultimo) texto = 'Sin reportes recientes';
+  else if (e) {
+    [rgb, texto] = e.netos >= e.umbral ? ['248,113,113', 'Sin luz']
+      : e.netos >= 1 ? ['251,191,36', 'Fallas reportadas']
+      : ['74,222,128', 'Luz estable'];
+    const min = Math.max(0, Math.round((Date.now() - e.ultimo) / 60000));
+    const t = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+    hace = `(Último reporte hace ${t})`;
+  }
+
+  document.getElementById('loc-estado').style.setProperty('--rgb', rgb);
+  document.getElementById('live-luz').textContent = `⚡ ${texto}`;
+  document.getElementById('live-luz-hace').textContent = hace;
+}
+setInterval(pintarEstadoLuz, 60000);
+
+function iconoClima(codigo) {
+  if (codigo >= 95) return '⛈️';
+  if (codigo >= 51) return '🌧️';
+  if (codigo >= 45) return '🌫️';
+  if (codigo >= 1) return '⛅';
+  return new Date().getHours() >= 6 && new Date().getHours() < 18 ? '☀️' : '🌙';
 }
 
 async function mostrarInfoPunto(lat, lng, tituloBase) {
-  const card = document.getElementById('location-card');
-  card.style.display = 'block';
+  document.getElementById('location-card').style.display = 'block';
+  document.getElementById('btn-trazar').style.display = tituloBase === 'Mi ubicación actual' ? 'none' : '';
+
+  const cambio = !puntoTarjeta || haversine(puntoTarjeta, { lat, lng }) > 0.03;
+  const punto = puntoTarjeta = { lat, lng };
+  if (cambio) {
+    document.getElementById('loc-title').textContent = tituloBase;
+    document.getElementById('loc-address').textContent = 'Obteniendo dirección...';
+    document.getElementById('live-clima').textContent = '🌡️ —';
+  }
+  pintarEstadoLuz();
 
   const [{ titulo, direccion }, clima] = await Promise.all([
     obtenerDireccionExacta(lat, lng),
     obtenerClima(lat, lng)
   ]);
-
-  const luz = estimarLuz(lat, lng, clima);
+  if (punto !== puntoTarjeta) return; // ya se tocó otro punto
 
   document.getElementById('loc-title').textContent = titulo || tituloBase;
   document.getElementById('loc-address').textContent = direccion || '—';
-  document.getElementById('loc-coords').textContent = `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}`;
-  document.getElementById('live-clima').textContent = `🌡️ ${clima.temp}°C`;
-  document.getElementById('live-lluvia').textContent = `💧 ${clima.lluvia} mm`;
-  document.getElementById('live-luz').textContent = luz.estado;
-  document.getElementById('live-luz').style.color = luz.color;
+  document.getElementById('live-clima').textContent =
+    clima.temp === '—' ? '🌡️ —' : `${iconoClima(clima.codigo)} ${clima.temp}°C`;
 }
 
 function haversine(a, b) {

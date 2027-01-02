@@ -38,6 +38,16 @@ window.addEventListener('load', () => {
         (conteoPorCircuito[f.properties.circuito] || 0) >= 1 && turf.booleanIntersects(linea, f));
     };
 
+    let ultimoPorCircuito = {};
+    window.estadoLuz = (lat, lng) => {
+      if (!geoJSONData?.features || !reportesCargados) return null;
+      const punto = turf.point([lng, lat]);
+      const f = geoJSONData.features.find(x => turf.booleanPointInPolygon(punto, x));
+      if (!f) return { circuito: null };
+      const circuito = f.properties.circuito;
+      return { circuito, netos: conteoPorCircuito[circuito] || 0, ultimo: ultimoPorCircuito[circuito] || null, umbral: UMBRAL_APAGON };
+    };
+
     // Estilos: interactive: false para que NO bloquee los toques del mapa
     function estiloPoligono(netos) {
       if (netos >= UMBRAL_APAGON) {
@@ -69,15 +79,18 @@ window.addEventListener('load', () => {
         .where('fecha', '>=', hace2h)
         .onSnapshot(snapshot => {
           conteoPorCircuito = {};
+          ultimoPorCircuito = {};
           snapshot.forEach(doc => {
             const d = doc.data();
             if (!d.circuito) return;
+            ultimoPorCircuito[d.circuito] = Math.max(ultimoPorCircuito[d.circuito] || 0, d.fecha);
             if (!conteoPorCircuito[d.circuito]) conteoPorCircuito[d.circuito] = 0;
             if (d.tipo === 'falla') conteoPorCircuito[d.circuito] += 1;
             else if (d.tipo === 'restablecido') conteoPorCircuito[d.circuito] = Math.max(0, conteoPorCircuito[d.circuito] - 2);
           });
           reportesCargados = true;
           actualizarEstilos();
+          pintarEstadoLuz();
         });
     }
 
