@@ -29,6 +29,15 @@ window.addEventListener('load', () => {
       })
       .catch(err => console.error('No se pudo cargar sectores.geojson:', err));
 
+    // ¿La ruta cruza un circuito con reportes de falla? null = aún sin datos
+    let reportesCargados = false;
+    window.rutaTieneCorte = (coordenadas) => {
+      if (!geoJSONData?.features || !reportesCargados) return null;
+      const linea = turf.lineString(coordenadas);
+      return geoJSONData.features.some(f =>
+        (conteoPorCircuito[f.properties.circuito] || 0) >= 1 && turf.booleanIntersects(linea, f));
+    };
+
     // Estilos: interactive: false para que NO bloquee los toques del mapa
     function estiloPoligono(netos) {
       if (netos >= UMBRAL_APAGON) {
@@ -67,6 +76,7 @@ window.addEventListener('load', () => {
             if (d.tipo === 'falla') conteoPorCircuito[d.circuito] += 1;
             else if (d.tipo === 'restablecido') conteoPorCircuito[d.circuito] = Math.max(0, conteoPorCircuito[d.circuito] - 2);
           });
+          reportesCargados = true;
           actualizarEstilos();
         });
     }
