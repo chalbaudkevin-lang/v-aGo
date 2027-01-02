@@ -268,19 +268,25 @@ body, html {
 .search-icon { display: flex; align-items: center; color: #94a3b8; font-size: 1rem; }
 .clear-btn { color: #94a3b8; }
 
-.floating-controls { top: 84px !important; }
+.floating-controls { top: 84px !important; gap: 12px !important; }
 .earth-btn {
-  border-radius: 14px !important;
-  background: rgba(15, 28, 46, 0.94) !important;
-  border: 1px solid rgba(255,255,255,0.12) !important;
-  color: #e2e8f0 !important;
+  width: 48px !important; height: 48px !important; border-radius: 50% !important; padding: 0; cursor: pointer;
+  background: rgba(32,33,36,0.92) !important; color: #e8eaed !important;
+  border: 1px solid rgba(255,255,255,0.10) !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.3) !important;
+  transition: transform 0.12s ease, background 0.2s ease;
 }
-.earth-btn.active {
-  background: rgba(15, 28, 46, 0.94) !important;
-  color: #e2e8f0 !important;
-  border-color: rgba(255,255,255,0.12) !important;
-}
-.earth-btn svg { color: #e2e8f0; }
+.earth-btn:active { transform: scale(0.92); }
+.earth-btn svg { width: 24px; height: 24px; }
+.earth-btn.gps-on { color: #8ab4f8 !important; }
+#btn-hd { font-size: 13px; font-weight: 800; letter-spacing: 0.5px; }
+#btn-hd.active, #btn-capas.active { background: #a8c7fa !important; color: #062e6f !important; border-color: #a8c7fa !important; }
+/* ===== NAVEGACIÓN ===== */
+#ruta-sheet .ruta-instruccion { display: flex; align-items: center; gap: 14px; }
+#ruta-icono { flex: none; width: 46px; height: 46px; border-radius: 14px; background: #0b5d50; display: flex; align-items: center; justify-content: center; font-size: 28px; color: #fff; }
+#ruta-distancia { display: block; font-size: 20px; font-weight: 800; color: #fff; }
+#ruta-instruccion-txt { font-size: 15px; }
+#btn-recentrar { position: fixed; left: 12px; top: 74px; z-index: 1500; display: none; padding: 11px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(32,33,36,0.95); color: #a8c7fa; font-weight: 700; font-size: 14px; }
 /* Ocultar panel viejo de ruta */
 #route-panel { display: none !important; }
 
@@ -447,7 +453,7 @@ body.en-ruta #location-card { display: none !important; }
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
     </svg>
   </button>
-  <button class="earth-btn active" id="btn-sat" onclick="toggleMapaBase()">
+  <button class="earth-btn active" id="btn-sat" aria-label="Cambiar mapa" onclick="toggleMapaBase()">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
       <polyline points="2 17 12 22 22 17"></polyline>
@@ -487,6 +493,7 @@ body.en-ruta #location-card { display: none !important; }
   <ol class="route-steps" id="route-steps"></ol>
   <button class="share-btn" onclick="compartirRuta()">📤 Compartir ruta por WhatsApp</button>
 </div>
+<button id="btn-recentrar" onclick="recentrar()">➤ Recentrar</button>
 <!-- TARJETA DE RUTA NUEVA -->
 <div id="ruta-sheet">
   <div class="ruta-fila-top">
@@ -494,7 +501,10 @@ body.en-ruta #location-card { display: none !important; }
     <span class="ruta-chip-luz" id="ruta-chip-luz">✓ Ruta con luz estable</span>
     <button class="ruta-cerrar" onclick="cerrarRutaNueva()">✕</button>
   </div>
-  <div class="ruta-instruccion" id="ruta-instruccion-txt">↰ Gira a la izquierda hacia Urb. El Arenal (150 m)</div>
+  <div class="ruta-instruccion">
+    <span id="ruta-icono">↑</span>
+    <div><span id="ruta-distancia"></span><span id="ruta-instruccion-txt"></span></div>
+  </div>
   <button class="btn-finalizar-ruta" onclick="finalizarRuta()">
     ⏹ Finalizar ruta
   </button>
@@ -782,18 +792,21 @@ function dibujarFlechas() {
   }
 }
 
+let nav = null, marcadorNav = null, bloqueoPantalla = null;
+
 function dibujarRuta(coords, origen, nombreDestino) {
   quitarRutaDelMapa();
   puntosRuta = coords;
   capaRuta = L.layerGroup().addTo(mapa);
 
   const linea = { lineCap: 'round', lineJoin: 'round', opacity: 1, interactive: false };
-  L.polyline(coords, { ...linea, color: '#0b5d50', weight: 15 }).addTo(capaRuta);
+  const borde = L.polyline(coords, { ...linea, color: '#0b5d50', weight: 15 }).addTo(capaRuta);
   window.rutaLayer = L.polyline(coords, { ...linea, color: '#14dcb4', weight: 10 }).addTo(capaRuta);
+  capaRuta.borde = borde;
   capaFlechas = L.layerGroup().addTo(capaRuta);
 
-  L.marker([origen.lat, origen.lng], {
-    interactive: false,
+  marcadorNav = L.marker([origen.lat, origen.lng], {
+    interactive: false, zIndexOffset: 900,
     icon: L.divIcon({ className: 'ruta-origen', html: '<div></div>', iconSize: [22, 22] })
   }).addTo(capaRuta);
 
@@ -803,54 +816,95 @@ function dibujarRuta(coords, origen, nombreDestino) {
     interactive: false,
     zIndexOffset: 1000,
     icon: L.divIcon({
-      className: 'ruta-destino',
-      iconSize: [48, 58],
-      iconAnchor: [24, 56],
+      className: 'ruta-destino', iconSize: [48, 58], iconAnchor: [24, 56],
       html: '<svg width="48" height="58" viewBox="0 0 48 58"><path d="M24 56C19 47 3 39 3 23a21 21 0 1 1 42 0c0 16-16 24-21 33z" fill="#10c98a" stroke="#fff" stroke-width="3"/><path d="M27 9L14 26h8l-2 12 13-17h-8z" fill="#fff"/></svg>'
     })
   }).bindTooltip(etiqueta, { permanent: true, direction: 'top', offset: [0, -58], className: 'ruta-etiqueta', opacity: 1 }).addTo(capaRuta);
 
   document.body.classList.add('en-ruta');
-  mapa.fitBounds(L.latLngBounds(coords), { paddingTopLeft: [90, 160], paddingBottomRight: [80, 230], maxZoom: 18, animate: false });
   mapa.on('zoomend moveend', dibujarFlechas);
-  dibujarFlechas();
 }
 
-// Texto del próximo giro a partir de los pasos de OSRM
-function proximaInstruccion(ruta, nombreDestino) {
-  const pasos = ruta.legs?.[0]?.steps || [];
-  const sig = pasos[1];
-  if (!sig) return '↑ Sigue la ruta marcada';
-
-  const metros = pasos[0].distance;
-  const dist = metros >= 1000 ? `${(metros / 1000).toFixed(1)} km` : `${Math.round(metros)} m`;
-  const tipo = sig.maneuver?.type;
-  const mod = sig.maneuver?.modifier || '';
-  const lado = mod.includes('left') ? 'izquierda' : mod.includes('right') ? 'derecha' : '';
-  const hacia = sig.name || nombreDestino;
-
-  if (tipo === 'arrive') return `⚑ Llegas a ${nombreDestino} (${dist})`;
-  if (tipo === 'roundabout' || tipo === 'rotary') return `↻ Entra en la redonda hacia ${hacia} (${dist})`;
-  if (mod === 'uturn') return `↶ Da la vuelta hacia ${hacia} (${dist})`;
-  if (lado) {
-    const verbo = mod.includes('slight') ? 'Mantente a la' : 'Gira a la';
-    return `${lado === 'izquierda' ? '↰' : '↱'} ${verbo} ${lado} hacia ${hacia} (${dist})`;
+// Devuelve el texto y la flecha de una maniobra de OSRM, o null si no hace falta avisarla
+function describirManiobra(paso, nombreDestino) {
+  const { type, modifier = '', exit } = paso.maneuver || {};
+  const calle = paso.name || paso.ref || '';
+  const por = calle ? ` en ${calle}` : '';
+  if (type === 'arrive') {
+    const lado = modifier.includes('left') ? ', a tu izquierda' : modifier.includes('right') ? ', a tu derecha' : '';
+    return { icono: '⚑', texto: `Llegas a ${nombreDestino}${lado}` };
   }
-  return `↑ Continúa hacia ${hacia} (${dist})`;
+  if (type === 'roundabout' || type === 'rotary') {
+    return { icono: '↻', texto: `En la redoma, toma la salida ${exit || 1}${calle ? ' hacia ' + calle : ''}` };
+  }
+  if (type === 'depart' || type === 'notification' || (type || '').startsWith('exit ')) return null;
+  if (modifier === 'uturn') return { icono: '↶', texto: `Da la vuelta en U${por}` };
+  const lado = modifier.includes('left') ? 'izquierda' : modifier.includes('right') ? 'derecha' : '';
+  if (!lado) return null; // seguir derecho
+  const icono = lado === 'izquierda' ? '↰' : '↱';
+  if (modifier.startsWith('slight') || ['fork', 'merge', 'on ramp', 'off ramp'].includes(type)) {
+    return { icono: lado === 'izquierda' ? '↖' : '↗', texto: `Mantente a la ${lado}${por}` };
+  }
+  const cerrado = modifier.startsWith('sharp') ? ' cerrado' : '';
+  return { icono, texto: `Gira${cerrado} a la ${lado}${por}` };
 }
 
-// hayCorte: true, false, o null si todavía no hay datos de luz
-function mostrarRutaNueva(km, tiempo, instruccion, hayCorte) {
-  const sheet = document.getElementById('ruta-sheet');
-  if (!sheet) return;
-  sheet.classList.add('abierto');
-  document.getElementById('ruta-resumen-txt').textContent = `${tiempo} min · ${km.toFixed(1)} km`;
-  document.getElementById('ruta-instruccion-txt').textContent = instruccion;
+function prepararNavegacion(ruta, nombreDestino) {
+  const puntos = ruta.geometry.coordinates.map(c => L.latLng(c[1], c[0]));
+  const acumulado = [0];
+  for (let i = 1; i < puntos.length; i++) acumulado.push(acumulado[i - 1] + puntos[i - 1].distanceTo(puntos[i]));
+  const largo = acumulado[acumulado.length - 1];
 
+  const pasos = ruta.legs?.[0]?.steps || [];
+  const suma = pasos.reduce((t, p) => t + p.distance, 0) || 1;
+  const maniobras = [];
+  let antes = 0;
+  pasos.forEach(p => {
+    const m = describirManiobra(p, nombreDestino);
+    if (m) maniobras.push({ ...m, en: antes * largo / suma });
+    antes += p.distance;
+  });
+  return { puntos, acumulado, largo, maniobras, duracion: ruta.duration };
+}
+
+// Proyecta la posición sobre la ruta, buscando entre dos distancias recorridas
+function proyectar(pos, desde, hasta) {
+  const kx = 111320 * Math.cos(pos.lat * Math.PI / 180), ky = 110540;
+  let mejor = null;
+  for (let i = 1; i < nav.puntos.length; i++) {
+    if (nav.acumulado[i] < desde || nav.acumulado[i - 1] > hasta) continue;
+    const a = nav.puntos[i - 1], b = nav.puntos[i];
+    const ax = (a.lng - pos.lng) * kx, ay = (a.lat - pos.lat) * ky;
+    const dx = (b.lng - a.lng) * kx, dy = (b.lat - a.lat) * ky;
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    const separacion = Math.hypot(ax + t * dx, ay + t * dy);
+    if (!mejor || separacion < mejor.separacion) {
+      mejor = {
+        separacion, segmento: i,
+        recorrido: nav.acumulado[i - 1] + t * (nav.acumulado[i] - nav.acumulado[i - 1]),
+        punto: L.latLng(a.lat + t * (b.lat - a.lat), a.lng + t * (b.lng - a.lng))
+      };
+    }
+  }
+  return mejor;
+}
+
+const textoDistancia = m => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(m / 10) * 10)} m`;
+
+function pintarIndicacion(icono, distancia, texto) {
+  document.getElementById('ruta-icono').textContent = icono;
+  document.getElementById('ruta-distancia').textContent = distancia;
+  document.getElementById('ruta-instruccion-txt').textContent = texto;
+}
+
+function pintarChipLuz(puntos) {
+  let hayCorte = null;
+  try { hayCorte = window.rutaTieneCorte?.(puntos.map(p => [p.lng, p.lat])) ?? null; }
+  catch (e) { console.warn('Chequeo corte falló:', e); }
   const chip = document.getElementById('ruta-chip-luz');
   const [texto, rgb, color] =
     hayCorte === true ? ['⚠️ Ruta con corte de luz', '239,68,68', '#fca5a5'] :
-    hayCorte === false ? ['✓ Ruta con luz estable', '34,197,94', '#86efac'] :
+    hayCorte === false ? ['✓ Sin cortes reportados', '34,197,94', '#86efac'] :
     ['Sin datos de luz', '148,163,184', '#cbd5e1'];
   chip.textContent = texto;
   chip.style.background = `rgba(${rgb},0.16)`;
@@ -858,61 +912,157 @@ function mostrarRutaNueva(km, tiempo, instruccion, hayCorte) {
   chip.style.color = color;
 }
 
+function seguirPosicion(animar = true) {
+  if (nav?.siguiendo && nav.posicion) mapa.setView(nav.posicion, Math.max(mapa.getZoom(), 18), { animate: animar });
+}
+
+window.recentrar = () => {
+  if (!nav) return;
+  nav.siguiendo = true;
+  document.getElementById('btn-recentrar').style.display = 'none';
+  seguirPosicion();
+};
+
+function actualizarNavegacion(pos, precision) {
+  if (!nav || !nav.puntos) return;
+  let p = proyectar(pos, nav.recorrido - 30, nav.recorrido + 250);
+  const margen = Math.max(35, Math.min(precision, 60));
+  if (!p || p.separacion > margen) p = proyectar(pos, 0, nav.largo);
+
+  const fuera = p.separacion > margen;
+  nav.fallos = fuera && precision <= 60 ? nav.fallos + 1 : 0;
+  nav.posicion = fuera ? pos : p.punto;
+  marcadorNav.setLatLng(nav.posicion);
+  seguirPosicion();
+
+  if (fuera) {
+    if (nav.fallos >= 3 && Date.now() - nav.ultimoCalculo > 10000) {
+      pintarIndicacion('↻', '', 'Recalculando ruta...');
+      calcularNavegacion(pos);
+    } else if (nav.fallos >= 3) {
+      pintarIndicacion('!', '', 'Te saliste de la ruta');
+    }
+    return;
+  }
+
+  nav.recorrido = p.recorrido;
+  const resto = [p.punto, ...nav.puntos.slice(p.segmento)];
+  puntosRuta = resto;
+  capaRuta.borde.setLatLngs(resto);
+  window.rutaLayer.setLatLngs(resto);
+  dibujarFlechas();
+
+  const falta = nav.largo - nav.recorrido;
+  const minutos = Math.max(1, Math.round(nav.duracion * falta / (nav.largo || 1) / 60));
+  document.getElementById('ruta-resumen-txt').textContent = `${minutos} min · ${textoDistancia(falta)}`;
+  pintarChipLuz(resto);
+
+  if (falta < 25) {
+    pintarIndicacion('⚑', '', `Has llegado a ${nav.destino.nombre}`);
+    detenerSeguimiento();
+    return;
+  }
+  const sig = nav.maniobras.find(m => m.en > nav.recorrido + 8);
+  if (!sig) return pintarIndicacion('↑', textoDistancia(falta), 'Sigue recto hasta el destino');
+  pintarIndicacion(sig.icono, `En ${textoDistancia(sig.en - nav.recorrido)}`, sig.texto);
+}
+
+async function pedirRuta(origen, destino) {
+  const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
+  const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
+  try {
+    const res = await fetch('https://vago-proxy-git.chalbaudkevin.workers.dev/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: urlOSRM })
+    });
+    const data = await res.json();
+    const ruta = data.routes?.[0] || data;
+    if (ruta?.geometry?.coordinates) return ruta;
+  } catch (e) { console.warn('Proxy falló, probando directo:', e); }
+  const res2 = await fetch(urlOSRM);
+  return (await res2.json()).routes?.[0];
+}
+
+async function calcularNavegacion(origen) {
+  const sesion = nav;
+  sesion.ultimoCalculo = Date.now();
+  sesion.calculando = true;
+  try {
+    const ruta = await pedirRuta(origen, sesion.destino);
+    if (sesion !== nav) return; // se canceló mientras calculaba
+    if (!ruta?.geometry) throw new Error('sin ruta');
+    const datos = prepararNavegacion(ruta, sesion.destino.nombre);
+    dibujarRuta(datos.puntos, origen, sesion.destino.nombre);
+    Object.assign(sesion, datos, { recorrido: 0, fallos: 0, posicion: L.latLng(origen.lat, origen.lng) });
+    document.getElementById('ruta-sheet').classList.add('abierto');
+    seguirPosicion(false);
+    actualizarNavegacion(L.latLng(origen.lat, origen.lng), 10);
+    dibujarFlechas();
+  } catch (e) {
+    console.warn('Ruta falló:', e);
+    if (sesion !== nav) return;
+    if (sesion.puntos) pintarIndicacion('!', '', 'No se pudo recalcular. Reintentando...');
+    else { window.cerrarRutaNueva(); alert('No se pudo calcular la ruta.'); }
+  } finally {
+    sesion.calculando = false;
+  }
+}
+
+async function mantenerPantalla() {
+  try { bloqueoPantalla = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && nav?.watch != null) mantenerPantalla();
+});
+
+function detenerSeguimiento() {
+  if (nav?.watch != null) navigator.geolocation.clearWatch(nav.watch);
+  if (nav) nav.watch = null;
+  bloqueoPantalla?.release().catch(() => {});
+  bloqueoPantalla = null;
+}
+
 window.cerrarRutaNueva = () => {
+  detenerSeguimiento();
+  nav = null;
+  mapa.off('dragstart', soltarCamara);
+  document.getElementById('btn-recentrar').style.display = 'none';
   document.getElementById('ruta-sheet')?.classList.remove('abierto');
   quitarRutaDelMapa();
 };
 
 window.finalizarRuta = () => window.cerrarRutaNueva();
 
-window.activarRutaHaciaMi = async () => {
+function soltarCamara() {
+  if (!nav) return;
+  nav.siguiendo = false;
+  document.getElementById('btn-recentrar').style.display = 'block';
+}
+
+window.activarRutaHaciaMi = () => {
   if (!destinoActual) return alert('Toca primero un destino en el mapa.');
-  const destino = destinoActual;
+  window.cerrarRutaNueva();
+  if (gpsActivo) window.toggleGPS(); // la navegación usa su propio seguimiento
 
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    const origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    const coords = `${origen.lng},${origen.lat};${destino.lng},${destino.lat}`;
-    const urlOSRM = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
+  const sesion = nav = {
+    destino: { ...destinoActual, nombre: destinoActual.nombre || 'tu destino' },
+    siguiendo: true, recorrido: 0, fallos: 0, ultimoCalculo: 0, watch: null
+  };
+  document.getElementById('location-card').style.display = 'none';
+  mapa.on('dragstart', soltarCamara);
+  mantenerPantalla();
 
-    try {
-      let ruta = null;
-
-      // 1. Intentar con el worker proxy
-      try {
-        const res = await fetch('https://vago-proxy-git.chalbaudkevin.workers.dev/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: urlOSRM })
-        });
-        const data = await res.json();
-        ruta = data.routes?.[0] || data;
-      } catch (e) { console.warn('Proxy falló, probando directo:', e); }
-
-      // 2. Si falla el proxy, intentar directo con OSRM
-      if (!ruta || !ruta.geometry) {
-        const res2 = await fetch(urlOSRM);
-        const data2 = await res2.json();
-        ruta = data2.routes?.[0];
-      }
-
-      if (!ruta || !ruta.geometry) return alert('No se pudo calcular la ruta.');
-
-      document.getElementById('location-card').style.display = 'none';
-
-      const nombre = destino.nombre || 'Destino';
-      dibujarRuta(ruta.geometry.coordinates.map(c => [c[1], c[0]]), origen, nombre);
-
-      let hayCorte = null;
-      try {
-        hayCorte = window.rutaTieneCorte?.(ruta.geometry.coordinates) ?? null;
-      } catch (e) { console.warn('Chequeo corte falló:', e); }
-
-      mostrarRutaNueva(ruta.distance / 1000, Math.max(1, Math.round(ruta.duration / 60)), proximaInstruccion(ruta, nombre), hayCorte);
-    } catch (e) {
-      console.warn('Ruta falló:', e);
-      alert('Error al calcular la ruta.');
-    }
-  }, () => alert('Activa la ubicación.'), { enableHighAccuracy: true, timeout: 10000 });
+  sesion.watch = navigator.geolocation.watchPosition(pos => {
+    if (sesion !== nav) return;
+    const aqui = L.latLng(pos.coords.latitude, pos.coords.longitude);
+    if (!sesion.puntos) { if (!sesion.calculando) calcularNavegacion(aqui); return; }
+    if (!sesion.calculando) actualizarNavegacion(aqui, pos.coords.accuracy);
+  }, err => {
+    if (sesion !== nav) return;
+    if (err.code === 1) { window.cerrarRutaNueva(); alert('Activa el permiso de ubicación.'); }
+    else if (sesion.puntos && err.code === 2) pintarIndicacion('…', '', 'Buscando señal GPS...');
+  }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 });
 };
 window.compartirRuta = () => {
   if (!ultimaRutaTexto) return;
@@ -929,7 +1079,6 @@ function activarGPS() {
   gpsActivo = true;
   const btn = document.getElementById('btn-gps');
   btn.classList.add('gps-on');
-  btn.textContent = '🛑';
   document.getElementById('location-card').style.display = 'block';
 
   if (watchId) navigator.geolocation.clearWatch(watchId);
@@ -951,11 +1100,11 @@ function activarGPS() {
 }
 
 window.toggleGPS = () => {
+  if (nav) return recentrar();
   if (gpsActivo) {
     gpsActivo = false;
     if (watchId) navigator.geolocation.clearWatch(watchId);
     document.getElementById('btn-gps').classList.remove('gps-on');
-    document.getElementById('btn-gps').textContent = '📍';
     document.getElementById('location-card').style.display = 'none';
   } else {
     activarGPS();

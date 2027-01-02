@@ -5,7 +5,7 @@ let grupoHidro = L.layerGroup();
 let grupoInfra = L.layerGroup();
 
 const panelCapas = document.createElement('div');
-panelCapas.style.cssText = 'position:absolute;top:72px;left:12px;z-index:1200;background:rgba(32,33,36,0.95);color:#fff;padding:12px;border-radius:14px;font-size:0.8rem;display:none;width:230px;border:1px solid rgba(255,255,255,0.15);';
+panelCapas.style.cssText = 'position:absolute;top:72px;left:12px;z-index:1550;background:rgba(32,33,36,0.95);color:#fff;padding:12px;border-radius:14px;font-size:0.8rem;display:none;width:230px;border:1px solid rgba(255,255,255,0.15);';
 panelCapas.innerHTML = `
   <div style="font-weight:700;color:#8ab4f8;margin-bottom:8px">🚨 Capas Operativas</div>
   <label style="display:flex;justify-content:space-between;margin:6px 0"><span>🚌 Transporte informal</span><input type="checkbox" id="chk-transporte"></label>
@@ -16,12 +16,16 @@ panelCapas.innerHTML = `
 document.body.appendChild(panelCapas);
 
 const btnCapas = document.createElement('button');
-btnCapas.textContent = '🚨';
-btnCapas.style.cssText = 'position:absolute;right:12px;top:180px;z-index:1100;width:44px;height:44px;border-radius:50%;background:rgba(32,33,36,0.9);color:#e8eaed;border:1px solid rgba(255,255,255,0.14);font-size:1.2rem;';
+btnCapas.id = 'btn-capas';
+btnCapas.className = 'earth-btn';
+btnCapas.setAttribute('aria-label', 'Capas operativas');
+btnCapas.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
 btnCapas.onclick = () => {
-  panelCapas.style.display = panelCapas.style.display === 'block' ? 'none' : 'block';
+  const abrir = panelCapas.style.display !== 'block';
+  panelCapas.style.display = abrir ? 'block' : 'none';
+  btnCapas.classList.toggle('active', abrir);
 };
-document.body.appendChild(btnCapas);
+document.querySelector('.floating-controls').appendChild(btnCapas);
 
 document.getElementById('chk-transporte').onchange = (e) => toggleCapaCrisis('transporte', e.target.checked);
 document.getElementById('chk-sismico').onchange = (e) => toggleCapaCrisis('sismico', e.target.checked);

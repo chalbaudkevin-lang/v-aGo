@@ -31,9 +31,11 @@ function mejorarMapaVenezuela() {
 
   // 5. Botón para alternar entre ESRI y Google HD
   const btnHD = document.createElement('button');
-  btnHD.textContent = '🇻🇪 HD';
-  btnHD.style.cssText = 'position:absolute;right:12px;top:280px;z-index:1100;width:44px;height:44px;border-radius:50%;background:rgba(32,33,36,0.9);color:#e8eaed;border:1px solid rgba(255,255,255,0.14);font-size:1.1rem;';
-  document.body.appendChild(btnHD);
+  btnHD.textContent = 'HD';
+  btnHD.id = 'btn-hd';
+  btnHD.className = 'earth-btn';
+  btnHD.setAttribute('aria-label', 'Satélite HD');
+  document.querySelector('.floating-controls').appendChild(btnHD);
 
   let modoHD = false;
 
@@ -46,16 +48,14 @@ function mejorarMapaVenezuela() {
       if (typeof capaEtiquetas !== 'undefined') mapa.removeLayer(capaEtiquetas);
       if (typeof capaOSM !== 'undefined') mapa.removeLayer(capaOSM);
       capaGoogleHybrid.addTo(mapa);
-      btnHD.style.background = '#16a34a';
-      btnHD.style.color = '#fff';
+      btnHD.classList.add('active');
     } else {
       // Volver a ESRI
       mapa.removeLayer(capaGoogleHybrid);
       if (typeof capaSat !== 'undefined') capaSat.addTo(mapa);
       if (typeof capaEtiquetas !== 'undefined') capaEtiquetas.addTo(mapa);
       if (typeof capaOSM !== 'undefined') capaOSM.addTo(mapa);
-      btnHD.style.background = 'rgba(32,33,36,0.9)';
-      btnHD.style.color = '#e8eaed';
+      btnHD.classList.remove('active');
     }
   };
 
