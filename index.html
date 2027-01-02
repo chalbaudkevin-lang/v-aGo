@@ -347,6 +347,9 @@ body.en-ruta #btn-reportar-falla { display: none; }
 .loc-botones .btn-trazar { background: #2547a8; border: 1px solid #3b63d1; }
 .loc-botones .btn-confirmar { background: rgba(255,255,255,0.05); border: 1px solid #4b5563; }
 body.en-ruta #location-card { display: none !important; }
+#loc-negocio { display: flex; flex-direction: column; gap: 6px; font-size: 13px; margin-top: 10px; }
+#loc-negocio:empty { display: none; }
+#loc-negocio a { color: #a8c7fa; font-weight: 700; text-decoration: none; padding: 4px 0; }
 </style>
 </head>
 <body>
@@ -469,6 +472,7 @@ body.en-ruta #location-card { display: none !important; }
     <button class="close-loc" onclick="cerrarTarjetaUbicacion()" aria-label="Cerrar">✕</button>
   </div>
   <div class="address" id="loc-address">Obteniendo dirección...</div>
+  <div id="loc-negocio"></div>
   <div class="loc-estado" id="loc-estado" style="--rgb:148,163,184">
     <span class="loc-punto"></span>
     <span><b id="live-luz">Consultando reportes...</b> <small id="live-luz-hace"></small></span>
@@ -564,7 +568,9 @@ function initMap() {
   mapa.on('click', async (e) => {
     const lat = e.latlng.lat, lng = e.latlng.lng;
     destinoActual = { lat, lng, nombre: 'Destino seleccionado' };
-    await mostrarInfoPunto(lat, lng, 'Destino seleccionado');
+    if (nav) return;
+    if (gpsActivo) toggleGPS(); // si no, la próxima posición borra la tarjeta
+    await mostrarInfoPunto(lat, lng, 'Destino seleccionado', true);
   });
 }
 
@@ -635,7 +641,7 @@ function iconoClima(codigo) {
   return new Date().getHours() >= 6 && new Date().getHours() < 18 ? '☀️' : '🌙';
 }
 
-async function mostrarInfoPunto(lat, lng, tituloBase) {
+async function mostrarInfoPunto(lat, lng, tituloBase, conNegocio = false) {
   document.getElementById('location-card').style.display = 'block';
   document.getElementById('btn-trazar').style.display = tituloBase === 'Mi ubicación actual' ? 'none' : '';
 
@@ -647,6 +653,8 @@ async function mostrarInfoPunto(lat, lng, tituloBase) {
     document.getElementById('live-clima').textContent = '🌡️ —';
   }
   pintarEstadoLuz();
+  limpiarNegocio();
+  if (conNegocio) mostrarNegocio(punto);
 
   const [{ titulo, direccion }, clima] = await Promise.all([
     obtenerDireccionExacta(lat, lng),
@@ -654,7 +662,7 @@ async function mostrarInfoPunto(lat, lng, tituloBase) {
   ]);
   if (punto !== puntoTarjeta) return; // ya se tocó otro punto
 
-  document.getElementById('loc-title').textContent = titulo || tituloBase;
+  if (!punto.negocio) document.getElementById('loc-title').textContent = titulo || tituloBase;
   document.getElementById('loc-address').textContent = direccion || '—';
   document.getElementById('live-clima').textContent =
     clima.temp === '—' ? '🌡️ —' : `${iconoClima(clima.codigo)} ${clima.temp}°C`;
@@ -1050,6 +1058,7 @@ window.activarRutaHaciaMi = () => {
     siguiendo: true, recorrido: 0, fallos: 0, ultimoCalculo: 0, watch: null
   };
   document.getElementById('location-card').style.display = 'none';
+  limpiarNegocio();
   mapa.on('dragstart', soltarCamara);
   mantenerPantalla();
 
@@ -1112,6 +1121,7 @@ window.toggleGPS = () => {
 };
 
 window.cerrarTarjetaUbicacion = () => {
+  limpiarNegocio();
   document.getElementById('location-card').style.display = 'none';
 };
 
@@ -1145,7 +1155,7 @@ window.irAResultado = (lat, lng, nombre) => {
   if (gpsActivo) toggleGPS();
   mapa.flyTo([lat, lng], 18, { duration: 1.2 });
   destinoActual = { lat, lng, nombre };
-  mostrarInfoPunto(lat, lng, nombre);
+  mostrarInfoPunto(lat, lng, nombre, true);
 };
 
 window.limpiarBusqueda = () => {
@@ -1172,6 +1182,7 @@ window.toggleMapaBase = () => {
 
 initMap();
 </script>
+<script src="negocios.js"></script>
 <script src="capas.js"></script>
 <script src="luz.js"></script>
 <script src="movimiento.js"></script>
